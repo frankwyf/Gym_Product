@@ -25,6 +25,7 @@
 - 后端执行 `mvn -f gymMaster/pom.xml test`。GitHub 的 Mobile integration 工作流使用独立 MySQL、Redis 和合成数据，覆盖注册、重置、会话撤销、并发抢位、重复请求、钱包归属及社区治理。测试不会读取原始 SQL 数据导出。
 - iOS native verification 在标准 macOS runner 上生成原生项目并执行未签名模拟器编译。需要 Xcode 26.4 或更新版本。通过编译后仍需模拟器交互和真实设备验收。
 - 本地有完整 Xcode 时可在移动工程目录执行 `npx expo prebuild --platform ios`、`npx expo run:ios`。生成的原生目录不提交。
+- 版本标签触发 iOS simulator release 工作流，向 GitHub Release 附加可在模拟器安装的 ZIP。设置仓库变量 `IOS_RELEASE_API_URL` 可使用 HTTPS 服务地址。未设置时使用模拟器本机的 `http://localhost:8087/`。该压缩包仅适用于模拟器。
 
 ## 签名与发布
 

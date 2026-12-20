@@ -16,5 +16,11 @@ module.exports = ({ config }) => {
       throw new Error('Production API must use a public HTTPS DNS name without credentials, query or fragment')
     }
   }
+  if (process.env.APP_ENV === 'simulator') {
+    return { ...config, ios: { ...config.ios, infoPlist: {
+      ...config.ios?.infoPlist,
+      NSAppTransportSecurity: { NSAllowsLocalNetworking: true }
+    } } }
+  }
   return config
 }

@@ -1,0 +1,80 @@
+name: iOS simulator release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  simulator-release:
+    runs-on: macos-26
+    timeout-minutes: 90
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: gym-mobile-app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - name: Select supported Xcode
+        run: |
+          python3 - <<'PY'
+          import glob, os, re, subprocess
+          choices = []
+          for app in glob.glob('/Applications/Xcode*.app'):
+              env = dict(os.environ, DEVELOPER_DIR=app + '/Contents/Developer')
+              p = subprocess.run(['xcodebuild', '-version'], env=env, capture_output=True, text=True)
+              match = re.search(r'Xcode (\d+)\.(\d+)', p.stdout)
+              if match and tuple(map(int, match.groups())) >= (26, 4):
+                  choices.append((tuple(map(int, match.groups())), app))
+          if not choices:
+              raise SystemExit('Expo SDK 56 requires Xcode 26.4 or newer')
+          with open(os.environ['GITHUB_ENV'], 'a') as f:
+              f.write('DEVELOPER_DIR=' + max(choices)[1] + '/Contents/Developer\n')
+          PY
+      - name: Build simulator release
+        env:
+          RELEASE_API_URL: ${{ vars.IOS_RELEASE_API_URL }}
+        run: |
+          set -euo pipefail
+          if [ -n "$RELEASE_API_URL" ]; then
+            export APP_ENV=production EXPO_PUBLIC_API_URL="$RELEASE_API_URL"
+          else
+            export APP_ENV=simulator EXPO_PUBLIC_API_URL=http://localhost:8087/
+          fi
+          npm ci --legacy-peer-deps --no-audit --no-fund
+          CI=1 npx expo prebuild --platform ios --no-install
+          pod install --project-directory=ios
+          workspace=$(find ios -maxdepth 1 -name '*.xcworkspace' -print -quit)
+          test -n "$workspace"
+          scheme=$(basename "$workspace" .xcworkspace)
+          xcodebuild -workspace "$workspace" -scheme "$scheme" -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/ios-derived" CODE_SIGNING_ALLOWED=NO build
+          app=$(find "$RUNNER_TEMP/ios-derived/Build/Products/Release-iphonesimulator" -maxdepth 1 -name '*.app' -print -quit)
+          test -n "$app"
+          codesign --force --deep --sign - "$app"
+          ditto -c -k --sequesterRsrc --keepParent "$app" "$RUNNER_TEMP/gym-ios-simulator.zip"
+      - name: Attach simulator archive to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 60); do
+            if gh release view "$TAG" >/dev/null 2>&1; then
+              gh release upload "$TAG" "$RUNNER_TEMP/gym-ios-simulator.zip" --clobber
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "Release was not created in time" >&2
+          exit 1
