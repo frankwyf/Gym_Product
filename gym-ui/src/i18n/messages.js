@@ -478,6 +478,7 @@ export const messages = {
     'navbar.language': 'Language',
     'navbar.confirmLogoutTitle': 'Tips',
     'navbar.confirmLogoutContent': 'Confirm to log out and exit the system?',
+    'common.add': 'Add',
     'common.confirm': 'Confirm',
     'common.cancel': 'Cancel'
   },
@@ -960,6 +961,7 @@ export const messages = {
     'navbar.language': '语言',
     'navbar.confirmLogoutTitle': '提示',
     'navbar.confirmLogoutContent': '确认退出并离开系统吗？',
+    'common.add': '新增',
     'common.confirm': '确定',
     'common.cancel': '取消'
   },
@@ -1442,6 +1444,7 @@ export const messages = {
     'navbar.language': '言語',
     'navbar.confirmLogoutTitle': '確認',
     'navbar.confirmLogoutContent': 'ログアウトしてシステムを終了しますか？',
+    'common.add': '追加',
     'common.confirm': '確認',
     'common.cancel': 'キャンセル'
   }

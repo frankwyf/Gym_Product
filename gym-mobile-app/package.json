@@ -41,10 +41,15 @@
     "start": "expo start",
     "android": "expo start --android",
     "ios": "expo start --ios",
+    "ios:bundle": "expo export --platform ios --output-dir ../.dev/ios-export --max-workers 2",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
     "check:deps": "expo install --check",
     "verify": "npm run typecheck && npm run check:deps"
+  },
+  "overrides": {
+    "cross-spawn": "^7.1.1",
+    "shell-quote": "^1.11.0"
   },
   "private": true
 }

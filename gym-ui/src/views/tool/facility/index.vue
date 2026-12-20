@@ -106,7 +106,7 @@
 import axios from 'axios'
 const GYM_API = process.env.VUE_APP_GYMMASTER_API || ''
 import html2canvas from 'html2canvas';
-import jsPDF from 'jspdf';
+import { jsPDF } from 'jspdf';
 export default {
   name: 'VenueTable',
   data() {

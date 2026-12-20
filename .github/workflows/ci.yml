@@ -35,6 +35,8 @@ jobs:
         run: npm test -- --passWithNoTests
       - name: Expo dependency check
         run: npm run check:deps
+      - name: Export iOS JavaScript bundle
+        run: npm run ios:bundle
 
   miniapp-verify:
     runs-on: ubuntu-latest
@@ -98,8 +100,6 @@ jobs:
         run: npm ci --legacy-peer-deps --no-audit --no-fund
       - name: Build
         run: npm run build:prod
-        env:
-          NODE_OPTIONS: --openssl-legacy-provider
 
   gymmaster-build:
     runs-on: ubuntu-latest

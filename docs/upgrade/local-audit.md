@@ -61,4 +61,48 @@ CI 和 CD 的外部 action 改为完整提交 SHA，并在注释中保留对应�
 
 已通过移动端类型检查、Expo 依赖检查和 5 个 Jest 测试。Web 生产构建、i18n 检查、lint 和 20 个单元测试通过，lint 有 16 条警告。为减少本地安装时的脚本执行，依赖安装验证使用了 `--ignore-scripts`。CI 的正常生命周期、Playwright 烟测及 GitHub 托管运行仍需验证。
 
-双后端依赖解析成功。后端测试进度及远端检查状态见 PR 的检查记录。若 GitHub 因额度无法启动作业，保留对应 run URL、状态及报错，待 2027-01-01 16:00（Asia/Shanghai）重新核查并重跑失败作业。仅重跑已有的失败作业，未创建的运行可从 PR 重新触发 CI。保留结果并更新 PR，未经授权不合并或发布。
+双后端依赖解析成功。后端测试进度及远端检查状态见 PR 的检查记录。若 GitHub 因额度无法启动作业，保留对应 run URL、状态及报错，待 2027-01-05 16:00（Asia/Shanghai）重新核查并重跑失败作业。仅重跑已有的失败作业，未创建的运行可从 PR 重新触发 CI。保留结果并更新 PR，未经授权不合并或发布。
+
+
+## 后续本地修复
+
+本节为 PR #1 的后续本地工作，尚未推送。PR 原始提交的 [CI 23](https://github.com/frankwyf/Gym_Product/actions/runs/50597326424) 六个作业通过，不能作为本节改动的远端验证。
+
+- Web 移除无源码引用的 Jade，升级 jsPDF、Axios 和 js-cookie。jsPDF 改用命名导入，保留课程和场馆的 canvas 导出。参考 [jsPDF 发布记录](https://github.com/parallax/jsPDF/releases)。
+- Web 构建链升级到 Vue CLI 5 和 Webpack 5，更新 SVG 插件及 Less loader。移除旧的 runtime 内联插件和 CI 的 OpenSSL legacy provider 设置，增加浏览器路径兼容，使用原生数组判断。Vue 2 和 Vue CLI 仍需后续迁移。参考 [Vue CLI 5 迁移说明](https://cli.vuejs.org/migrations/migrate-from-v4.html)。
+- 修复会员和会员卡页面原有的损坏按钮标签，补充相应翻译。新增登录请求头和 PDF 导出浏览器烟测。
+- 移动端通过 overrides 更新 cross-spawn 和 shell-quote。
+- 开发脚本将 Expo 状态、Playwright 浏览器和 XDG 缓存指向项目 `.dev/cache`，禁用 Expo 遥测。独立 Expo 目录不继承系统已有的 Expo 登录状态。
+- 两套后端升级至 Spring Boot 2.7.18 和 Spring Framework 5.3.39，更新 MySQL 驱动坐标。它们均已结束开源支持，只作为迁移过渡。后续仍需迁移到受支持的 Spring Boot 版本，核查 Jakarta、Spring Security 和依赖兼容性。参考 [Spring Boot 支持公告](https://spring.io/blog/2023/11/23/spring-boot-2-7-18-available-now/)。
+
+### 修复后的审计
+
+npm 数字仍为受影响包数量，生产列使用 `--omit=dev`。该分类包含构建工具的传递依赖，实际可达性需要单独核查。
+
+| 项目 | 全量 critical / high / moderate / low | 生产 critical / high / moderate / low |
+| --- | --- | --- |
+| gym-ui | 4 / 16 / 51 / 8 | 0 / 0 / 6 / 4 |
+| gym-mobile-app | 0 / 10 / 28 / 0 | 0 / 8 / 5 / 0 |
+
+Web 剩余 critical 位于开发依赖中的 cross-spawn、lodash、tar 和 websocket-driver。优先跟踪上游构建工具修复，避免无验证的强制降级。移动端剩余 high 包含 Expo 和开发工具的传递依赖，需继续核查影响路径。
+
+| Maven 项目 | 查询坐标版本 | 有公告 | 其中 compile / runtime / test |
+| --- | ---: | ---: | --- |
+| gymMaster | 155 | 39 | 34 / 2 / 3 |
+| gym-management-system-master | 153 | 36 | 32 / 1 / 3 |
+
+OSV 数量为坐标版本数，未去重到独立漏洞。Spring、Jackson、Logback、Tomcat 和 Netty 仍有公告。报告保存在 `.dev/reports/*-updated-osv.json`。
+
+### 本地验证
+
+- 两个前端均通过正常生命周期的 `npm ci`。Web 通过生产构建、i18n、lint 和 20 个单测，lint 有 9 条警告。移动端通过类型检查、Expo 依赖检查和 5 个单测。
+- Web 通过 3 个浏览器烟测，覆盖登录页面、无旧令牌的登录请求和 PDF 导出。本地使用系统已有 Chrome 的隔离无头进程，浏览器用户目录位于 SSD。Playwright 自带浏览器下载未完成。另通过关闭 OpenSSL legacy provider 的生产构建、生产页面登录烟测和 GZIP 构建。生产页面测试拦截了所有外部请求。
+- 两套后端均通过干净编译、单测和打包，分别为 4 个和 1 个单测。未启动连接 MySQL、Redis 的真实业务流程。
+
+移动端已通过 Expo iOS JavaScript 导出，生成 971 个模块的 Hermes 包。CI 已增加该检查。此结果不包含原生编译、签名或模拟器验证。当前系统仅安装命令行工具，完整 Xcode 尚未配置。
+
+### Redis 序列化复核
+
+两个服务移除了 Fastjson 全局 AutoType 开关，分别使用独立的安全解析配置和精确类型名单。管理端同时移除了未使用的宽松 Jackson 类型配置。写入格式保持原有 Fastjson 类型标记。名单外的类型会被拒绝。
+
+隔离环境中复现了原来的全局开关问题，并验证了修复后的会话、字典、普通值往返和恶意类型拒绝。会员服务 6 个测试、管理服务 3 个测试通过。测试使用合成数据，尚未连接真实 Redis 或验证线上旧缓存。发布前应核对缓存类型，采用独立命名空间或按范围清理旧缓存，并安排受影响用户重新登录。跨服务缓存隔离仍需联调确认。

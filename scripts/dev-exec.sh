@@ -11,13 +11,17 @@ if [[ ! -x "$node/bin/node" || ! -x "$java/bin/java" ]]; then
   exit 1
 fi
 
-mkdir -p "$dev/cache/npm" "$dev/cache/maven" "$dev/cache/tmp" "$dev/cache/gradle"
+mkdir -p "$dev/cache/npm" "$dev/cache/maven" "$dev/cache/tmp" "$dev/cache/gradle" "$dev/cache/expo"
 export JAVA_HOME="$java"
 export PATH="$node/bin:$JAVA_HOME/bin:$PATH"
 export npm_config_cache="$dev/cache/npm"
 export npm_config_prefix="$dev/toolchain/npm-global"
 export TMPDIR="$dev/cache/tmp"
 export GRADLE_USER_HOME="$dev/cache/gradle"
+export __UNSAFE_EXPO_HOME_DIRECTORY="$dev/cache/expo"
+export EXPO_NO_TELEMETRY=1
+export PLAYWRIGHT_BROWSERS_PATH="$dev/cache/playwright"
+export XDG_CACHE_HOME="$dev/cache/xdg"
 export MAVEN_OPTS="${MAVEN_OPTS:-} -Dmaven.repo.local=$dev/cache/maven -Djava.io.tmpdir=$TMPDIR"
 
 if [[ $# -eq 0 ]]; then

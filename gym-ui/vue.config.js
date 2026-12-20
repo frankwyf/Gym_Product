@@ -28,6 +28,7 @@ module.exports = {
   lintOnSave: false,
   // 如果你不需要生产环境的 source map，可以将其设置为 false 以加速生产环境构建。
   productionSourceMap: false,
+  transpileDependencies: ['fast-png', 'iobuffer'],
   // webpack-dev-server 相关配置
   devServer: {
     host: '0.0.0.0',
@@ -43,7 +44,7 @@ module.exports = {
         }
       }
     },
-    disableHostCheck: true
+    allowedHosts: "auto"
   },
   css: {
     loaderOptions: {
@@ -57,7 +58,8 @@ module.exports = {
     resolve: {
       alias: {
         '@': resolve('src')
-      }
+      },
+      fallback: { path: require.resolve('path-browserify') }
     },
     plugins: [
       ...(shouldUseCompression
@@ -94,14 +96,6 @@ module.exports = {
     config
       .when(process.env.NODE_ENV !== 'development',
         config => {
-          config
-            .plugin('ScriptExtHtmlWebpackPlugin')
-            .after('html')
-            .use('script-ext-html-webpack-plugin', [{
-            // `runtime` must same as runtimeChunk name. default is `runtime`
-              inline: /runtime\..*\.js$/
-            }])
-            .end()
           config
             .optimization.splitChunks({
               chunks: 'all',

@@ -26,8 +26,6 @@ jobs:
         run: npm ci --legacy-peer-deps --no-audit --no-fund
       - name: Build frontend
         run: npm run build:prod
-        env:
-          NODE_OPTIONS: --openssl-legacy-provider
       - name: Archive frontend
         run: |
           cd dist
