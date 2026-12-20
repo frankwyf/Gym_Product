@@ -28,7 +28,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 /** Runs only against the disposable CI MySQL and Redis services. */
-@SpringBootTest
+@SpringBootTest(properties = "management.health.mail.enabled=false")
 @AutoConfigureMockMvc
 @EnabledIfEnvironmentVariable(named = "MOBILE_INTEGRATION_TEST", matches = "1")
 class MobileFlowIT {
