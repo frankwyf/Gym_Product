@@ -23,5 +23,4 @@ selenium-debug.log
 .env.*.local
 # Allow .env.development, .env.production, .env.example (placeholder values only)
 
-package-lock.json
 yarn.lock

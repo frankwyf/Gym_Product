@@ -60,7 +60,7 @@
           size="mini"
           @click="handleAdd"
           v-hasPermi="['gym:member:add']"
-        >譁ｰ蠅・/el-button>
+        >{{ $tr('common.add') }}</el-button>
       </el-col>
       <el-col :span="1.5">
         <el-button
@@ -181,15 +181,15 @@
         </el-form-item>
       </el-form>
       <div slot="footer" class="dialog-footer">
-        <el-button type="primary" @click="submitForm">遑ｮ 螳・/el-button>
-        <el-button @click="cancel">蜿・豸・/el-button>
+        <el-button type="primary" @click="submitForm">{{ $tr('common.confirm') }}</el-button>
+        <el-button @click="cancel">{{ $tr('common.cancel') }}</el-button>
       </div>
     </el-dialog>
     <el-dialog title="隸ｷ騾画叫蠑蜊｡譌ｶ髣ｴ" :visible.sync="apply" width="500px" append-to-body>
       <el-input-number v-model="applyTime" :min="1" :max="100" label="謠剰ｿｰ譁・ｭ・" /> ・域怦・・
       <div slot="footer" class="dialog-footer">
-        <el-button type="primary" @click="handleApplyCard">遑ｮ 螳・/el-button>
-        <el-button @click="cancel">蜿・豸・/el-button>
+        <el-button type="primary" @click="handleApplyCard">{{ $tr('common.confirm') }}</el-button>
+        <el-button @click="cancel">{{ $tr('common.cancel') }}</el-button>
       </div>
     </el-dialog>
   </div>
