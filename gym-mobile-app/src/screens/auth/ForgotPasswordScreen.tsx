@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { validPassword } from '../../utils/password'
 import { Alert, StyleSheet, TextInput, View } from 'react-native'
 import { gymApi } from '../../api/gymApi'
 import { PrimaryButton } from '../../components/PrimaryButton'
@@ -16,28 +17,20 @@ export function ForgotPasswordScreen({ navigation }: { navigation: any }) {
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [captcha, setCaptcha] = useState('')
-  const [serverCaptcha, setServerCaptcha] = useState('')
   const [loading, setLoading] = useState(false)
 
   const getCode = async () => {
-    if (!emailPattern.test(email.trim())) {
+    if (!username.trim() || !emailPattern.test(email.trim())) {
       Alert.alert(t('auth.tips'), t('forgot.invalidEmail'))
       return
     }
 
     try {
-      const emails = await gymApi.getEmails()
-      if (!emails.includes(email.trim())) {
-        Alert.alert(t('auth.tips'), t('forgot.emailNotRegistered'))
-        return
-      }
-
-      const result = await gymApi.getCaptchaReset(email.trim(), username.trim())
+      const result = await gymApi.requestCode('RESET', username.trim(), email.trim())
       if (result.code !== 1) {
         Alert.alert(t('forgot.getCodeFailed'), result.msg ?? 'Unknown error')
         return
       }
-      setServerCaptcha(String(result.data ?? ''))
       Alert.alert(t('forgot.codeSent'), t('forgot.codeRequested'))
     } catch (error) {
       Alert.alert(t('forgot.getCodeFailed'), String(error))
@@ -53,7 +46,7 @@ export function ForgotPasswordScreen({ navigation }: { navigation: any }) {
       Alert.alert(t('auth.tips'), t('forgot.invalidEmail'))
       return
     }
-    if (password.length < 6 || password.length > 20) {
+    if (!validPassword(password)) {
       Alert.alert(t('auth.tips'), t('forgot.passwordRule'))
       return
     }
@@ -61,14 +54,14 @@ export function ForgotPasswordScreen({ navigation }: { navigation: any }) {
       Alert.alert(t('auth.tips'), t('forgot.passwordMismatch'))
       return
     }
-    if (!serverCaptcha || captcha.trim() !== serverCaptcha.trim()) {
+    if (!/^[0-9]{8}$/.test(captcha.trim())) {
       Alert.alert(t('auth.tips'), t('forgot.invalidCode'))
       return
     }
 
     try {
       setLoading(true)
-      const result = await gymApi.resetPassword(username.trim(), password)
+      const result = await gymApi.resetPassword(username.trim(), email.trim(), password, captcha.trim())
       if (result.code !== 1) {
         Alert.alert(t('forgot.resetFailed'), result.msg ?? 'Unknown error')
         return

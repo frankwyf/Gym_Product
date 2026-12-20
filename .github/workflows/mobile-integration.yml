@@ -1,0 +1,67 @@
+name: Mobile integration
+
+on:
+  pull_request:
+    paths:
+      - 'gymMaster/**'
+      - '.github/workflows/mobile-integration.yml'
+  push:
+    branches: [main, master]
+    paths:
+      - 'gymMaster/**'
+      - '.github/workflows/mobile-integration.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-integration-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mysql-redis:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: test-only
+          MYSQL_DATABASE: gymmaster_ci
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -ptest-only"
+          --health-interval=10s --health-timeout=5s --health-retries=15
+      redis:
+        image: redis:7.4-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=10s --health-timeout=5s --health-retries=10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - name: Create isolated synthetic schema
+        env:
+          MYSQL_CONTAINER: ${{ job.services.mysql.id }}
+        run: |
+          docker exec -i -e MYSQL_PWD=test-only "$MYSQL_CONTAINER" mysql -uroot gymmaster_ci < gymMaster/src/test/resources/mobile-test-schema.sql
+          docker exec -i -e MYSQL_PWD=test-only "$MYSQL_CONTAINER" mysql -uroot gymmaster_ci < gymMaster/migrations/20261220_mobile_booking.sql
+          echo "GYMMASTER_JWT_KEY=$(openssl rand -base64 32)" >> "$GITHUB_ENV"
+      - name: Run mobile integration tests
+        env:
+          MOBILE_INTEGRATION_TEST: '1'
+          GYMMASTER_DB_URL: jdbc:mysql://127.0.0.1:3306/gymmaster_ci?serverTimezone=Asia/Shanghai&useUnicode=true&characterEncoding=utf8&useSSL=false&allowPublicKeyRetrieval=true
+          GYMMASTER_DB_USERNAME: root
+          GYMMASTER_DB_PASSWORD: test-only
+          GYMMASTER_REDIS_HOST: 127.0.0.1
+        run: mvn -f gymMaster/pom.xml -Dtest=MobileFlowIT test -B

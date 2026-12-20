@@ -31,6 +31,8 @@ export type Facility = {
 }
 
 export type Course = {
+  couid?: number
+  description?: string
   cid?: number
   id?: number
   name?: string
@@ -83,7 +85,18 @@ export type Account = {
   balance?: number
   method?: string
   isActive?: boolean
+  active?: boolean
   [key: string]: unknown
+}
+
+export type BookingQuote = { requestId: string; amount: number; venueName: string }
+export type PendingBooking = {
+  requestId: string
+  venueId: number
+  date: string
+  period: number
+  accountId: number
+  expectedAmount: number
 }
 
 export type CartItem = {
@@ -113,3 +126,5 @@ export type ShippingAddress = {
   code?: string
   isDefault?: boolean
 }
+
+export type CommunityEntry = { id: number; content: string; status: string; mine: boolean }

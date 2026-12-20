@@ -124,9 +124,14 @@ public class CustomerController {
         return BackMsg.success("Registration successful!");
     }
 
+    public record Profile(Integer uid, String username, String membership, String profile) {}
+    public record ProfileResponse(Profile customer) {}
+
     @GetMapping("/CheckInformation")
-    public BackMsg<LoginUser> checkInformation(HttpServletRequest request) {
-        return BackMsg.success(currentUser.getLoginUser(request));
+    public BackMsg<ProfileResponse> checkInformation(HttpServletRequest request) {
+        Customer customer = currentUser.getLoginUser(request).getCustomer();
+        return BackMsg.success(new ProfileResponse(new Profile(customer.getUid(), customer.getUsername(),
+                customer.getMembership(), customer.getProfile())));
     }
 
     @GetMapping("/logout")
@@ -137,24 +142,15 @@ public class CustomerController {
 
     @PostMapping("/update")
     public BackMsg<String> update(@RequestBody Customer customer, HttpServletRequest request) {
-        LoginUser loginUser = currentUser.getLoginUser(request);
-        Customer existing = loginUser.getCustomer();
-
-        customer.setUid(existing.getUid());
-        customer.setPassword(existing.getPassword());
-        customer.setJoindate(existing.getJoindate());
-        customer.setProfile(existing.getProfile());
-        customer.setExpiredate(existing.getExpiredate());
-
-        LambdaQueryWrapper<Customer> query = new LambdaQueryWrapper<Customer>()
-                .eq(Customer::getUid, existing.getUid());
-        customerService.update(customer, query);
-
-        existing.setUsername(customer.getUsername());
-        existing.setFirstName(customer.getFirstName());
-        existing.setLastName(customer.getLastName());
-        existing.setEmail(customer.getEmail());
-        existing.setGender(customer.getGender());
+        int uid = currentUser.getUserId(request);
+        if (customer.getFirstName() == null || customer.getFirstName().isBlank() || customer.getFirstName().length() > 20
+                || customer.getLastName() == null || customer.getLastName().isBlank() || customer.getLastName().length() > 20
+                || customer.getGender() < 0 || customer.getGender() > 2) {
+            return BackMsg.error("Invalid profile.");
+        }
+        customerService.update(new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<Customer>()
+                .eq(Customer::getUid, uid).set(Customer::getFirstName, customer.getFirstName().trim())
+                .set(Customer::getLastName, customer.getLastName().trim()).set(Customer::getGender, customer.getGender()));
         return BackMsg.success("Profile updated successfully.");
     }
 

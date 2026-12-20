@@ -7,20 +7,14 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
-      "supportsTablet": true,
-      "infoPlist": {
-        "NSLocationWhenInUseUsageDescription": "Used to show nearby gym location and venue map.",
-        "NSPhotoLibraryUsageDescription": "Used to upload post images.",
-        "NSCameraUsageDescription": "Used to take photos for community posts."
-      }
+      "bundleIdentifier": "com.frankwyf.gymproduct",
+      "supportsTablet": false
     },
+    "plugins": [
+      "expo-secure-store",
+      "expo-video"
+    ],
     "android": {
-      "permissions": [
-        "ACCESS_COARSE_LOCATION",
-        "ACCESS_FINE_LOCATION",
-        "READ_MEDIA_IMAGES",
-        "CAMERA"
-      ],
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/android-icon-foreground.png",

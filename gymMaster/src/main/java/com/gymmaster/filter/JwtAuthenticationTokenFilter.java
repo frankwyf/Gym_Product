@@ -11,12 +11,10 @@ import javax.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
-import org.springframework.web.server.ResponseStatusException;
 
 import com.gymmaster.entity.LoginUser;
 import com.gymmaster.utils.JwtUtil;
@@ -49,22 +47,28 @@ public class JwtAuthenticationTokenFilter extends OncePerRequestFilter {
         }
 
         String userid;
+        String sessionId;
         try {
             Claims claims = JwtUtil.parseJWT(token);
             userid = claims.getSubject();
+            sessionId = claims.getId();
         } catch (JwtException e) {
             log.warn("Invalid JWT token: {}", e.getMessage());
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid or expired token.");
+            response.sendError(HttpServletResponse.SC_UNAUTHORIZED);
+            return;
         } catch (Exception e) {
             log.warn("Failed to parse JWT token", e);
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid token.");
+            response.sendError(HttpServletResponse.SC_UNAUTHORIZED);
+            return;
         }
 
         String redisKey = "login" + userid;
         LoginUser user = redisCache.getCacheObject(redisKey);
-        if (Objects.isNull(user)) {
+        String activeSession = redisCache.getCacheObject("session:" + userid);
+        if (Objects.isNull(user) || sessionId == null || !sessionId.equals(activeSession)) {
             // Token valid but session expired from Redis — return 401, not 500.
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Session expired, please login again.");
+            response.sendError(HttpServletResponse.SC_UNAUTHORIZED);
+            return;
         }
 
         UsernamePasswordAuthenticationToken auth =

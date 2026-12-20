@@ -1,5 +1,4 @@
-import { Video, ResizeMode } from 'expo-av'
-import { useRef } from 'react'
+import { VideoView, useVideoPlayer } from 'expo-video'
 import { Alert, Linking, StyleSheet, Text, View } from 'react-native'
 import { PrimaryButton } from '../../components/PrimaryButton'
 import { Screen } from '../../components/Screen'
@@ -12,11 +11,11 @@ const VIDEO_URL = `${API_BASE_URL}Environment/About.mp4`
 
 export function VideoScreen() {
   const { t } = useI18n()
-  const videoRef = useRef<Video | null>(null)
+  const player = useVideoPlayer(VIDEO_URL)
 
   const play = async () => {
     try {
-      await videoRef.current?.playAsync()
+      player.play()
     } catch (error) {
       Alert.alert(t('video.unavailable'), String(error))
     }
@@ -30,13 +29,11 @@ export function VideoScreen() {
     <Screen>
       <SectionCard title={t('stack.video')} subtitle={t('video.subtitle')}>
         <Text style={styles.text}>{t('video.networkTip')}</Text>
-        <Video
-          ref={videoRef}
-          source={{ uri: VIDEO_URL }}
+        <VideoView
+          player={player}
           style={styles.video}
-          useNativeControls
-          resizeMode={ResizeMode.CONTAIN}
-          onError={(error) => Alert.alert(t('video.error'), JSON.stringify(error))}
+          nativeControls
+          contentFit="contain"
         />
         <View style={styles.actions}>
           <PrimaryButton title={t('video.play')} onPress={() => void play()} />

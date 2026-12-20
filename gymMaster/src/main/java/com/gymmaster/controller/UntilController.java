@@ -22,7 +22,6 @@ import com.gymmaster.common.BackMsg;
 import com.gymmaster.entity.Coach;
 import com.gymmaster.entity.Comments;
 import com.gymmaster.entity.Course;
-import com.gymmaster.entity.CourseCoach;
 import com.gymmaster.entity.Facility;
 import com.gymmaster.entity.Notice;
 import com.gymmaster.entity.Posts;
@@ -83,13 +82,20 @@ public class UntilController {
         return BackMsg.success(facilities);
     }
 
-    // get all the coaches information
-    @Cacheable("coaches")
+    public record PublicCoach(Integer cid, String cname, String profile, String intro, String certifications) {
+        static PublicCoach from(Coach coach) {
+            if (coach == null) return null;
+            return new PublicCoach(coach.getCoaid(), coach.getFirstName() + " " + coach.getLastName(),
+                    coach.getProfile(), coach.getIntro(), coach.getCertifications());
+        }
+    }
+
+    public record PublicCourse(Course course, PublicCoach coach, String content) {}
+
     @GetMapping("/coaches")
-    public BackMsg<ArrayList<Coach>> DisplayCoaches() {
-        LambdaQueryWrapper<Coach> allCoaches = new LambdaQueryWrapper<>();
-        ArrayList<Coach> coaches = new ArrayList<>(coachService.list(allCoaches));
-        log.info("get all the coaches information");
+    public BackMsg<ArrayList<PublicCoach>> DisplayCoaches() {
+        ArrayList<PublicCoach> coaches = new ArrayList<>();
+        for (Coach coach : coachService.list()) coaches.add(PublicCoach.from(coach));
         return BackMsg.success(coaches);
     }
 
@@ -203,15 +209,11 @@ public class UntilController {
 
     // get a specific course by course id
     @GetMapping(value = "/specificCourse", params = {"courseID"})
-    public BackMsg<CourseCoach> getSpecificCourse(int courseID) {
+    public BackMsg<PublicCourse> getSpecificCourse(int courseID) {
         Course course = courseService.getById(courseID);
         if (course == null) throw new com.gymmaster.exception.BusinessException("Course not found.");
         Coach coach = coachService.getById(course.getCoaid());
-        CourseCoach map = new CourseCoach();
-        map.setCourse(course);
-        map.setCoach(coach);
-        log.info("get information of a specific course by course id");
-        return BackMsg.success(map);
+        return BackMsg.success(new PublicCourse(course, PublicCoach.from(coach), course.getDescription()));
     }
 
     // get all the post from the database

@@ -6,8 +6,6 @@ export type RootStackParamList = {
   CourseDetail: { courseId?: number; title?: string }
   FacilityVenues: { facilityId: number; title?: string }
   VenueDetail: { venueId?: number; facilityId?: number; title?: string }
-  PostDetail: { postId?: number; title?: string }
-  SendPost: undefined
   Wallet: undefined
   Orders: undefined
   Search: { term?: string }

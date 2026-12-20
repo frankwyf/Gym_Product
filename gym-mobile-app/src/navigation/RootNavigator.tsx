@@ -6,8 +6,6 @@ import { useAppContext } from '../hooks/useAppContext'
 import { LoginScreen } from '../screens/auth/LoginScreen'
 import { RegisterScreen } from '../screens/auth/RegisterScreen'
 import { ForgotPasswordScreen } from '../screens/auth/ForgotPasswordScreen'
-import { PostDetailScreen } from '../screens/community/PostDetailScreen'
-import { SendPostScreen } from '../screens/community/SendPostScreen'
 import { CourseDetailScreen } from '../screens/courses/CourseDetailScreen'
 import { NoticesScreen } from '../screens/home/NoticesScreen'
 import { SearchScreen } from '../screens/home/SearchScreen'
@@ -59,8 +57,6 @@ export function RootNavigator() {
         <Stack.Screen name="CourseDetail" component={CourseDetailScreen} options={{ title: t('stack.courseDetail') }} />
         <Stack.Screen name="FacilityVenues" component={FacilityVenuesScreen} options={{ title: t('stack.facilityVenues') }} />
         <Stack.Screen name="VenueDetail" component={VenueDetailScreen} options={{ title: t('stack.venueDetail') }} />
-        <Stack.Screen name="PostDetail" component={PostDetailScreen} options={{ title: t('stack.postDetail') }} />
-        <Stack.Screen name="SendPost" component={SendPostScreen} options={{ title: t('stack.sendPost') }} />
         <Stack.Screen name="Wallet" component={WalletScreen} options={{ title: t('stack.wallet') }} />
         <Stack.Screen name="Orders" component={OrdersScreen} options={{ title: t('stack.orders') }} />
         <Stack.Screen name="Search" component={SearchScreen} options={{ title: t('stack.search') }} />

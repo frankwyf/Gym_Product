@@ -23,7 +23,7 @@ export function LoginScreen({ navigation }: { navigation: any }) {
 
     try {
       setLoading(true)
-      const result = await gymApi.login(username.trim(), password.trim())
+      const result = await gymApi.login(username.trim(), password)
       if (result.code !== 1 || !result.data?.token) {
         Alert.alert(t('auth.loginFailed'), result.msg ?? t('auth.loginWrong'))
         return

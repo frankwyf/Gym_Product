@@ -82,11 +82,8 @@ public class VenueServiceImpl extends ServiceImpl<VenueMapper, Venue> implements
 
     private static List<java.sql.Date> nextDays(int count) {
         List<java.sql.Date> dates = new ArrayList<>();
-        Calendar cal = Calendar.getInstance();
-        for (int i = 0; i < count; i++) {
-            dates.add(new java.sql.Date(cal.getTimeInMillis()));
-            cal.add(Calendar.DATE, 1);
-        }
+        java.time.LocalDate today = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Shanghai"));
+        for (int i = 0; i < count; i++) dates.add(java.sql.Date.valueOf(today.plusDays(i)));
         return dates;
     }
 }
