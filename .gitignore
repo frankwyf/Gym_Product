@@ -35,3 +35,5 @@ Source_Code/gym-management-system-master/sql/ry-vue.sql
 Source_Code/
 # Local toolchains, caches and audit reports
 /.dev/
+# TLS private keys must be supplied outside the source tree.
+/gymMaster/src/main/resources/gymmaster.site.jks
