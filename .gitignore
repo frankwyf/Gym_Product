@@ -33,3 +33,5 @@ Source_Code/gym-management-system-master/sql/ry-vue.sql
 
 # Local sandbox copies (not part of canonical source tree)
 Source_Code/
+# Local toolchains, caches and audit reports
+/.dev/
