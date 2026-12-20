@@ -7,14 +7,14 @@ import { SectionCard } from '../../components/SectionCard'
 import { colors, spacing } from '../../constants/theme'
 import { useI18n } from '../../hooks/useI18n'
 import { useAppContext } from '../../hooks/useAppContext'
-import type { CartItem, Facility } from '../../types/models'
+import type { Facility } from '../../types/models'
 
 export function ReservationScreen({ navigation }: { navigation: any }) {
   const { t } = useI18n()
   const [facilities, setFacilities] = useState<Facility[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const { addToCart, cart } = useAppContext()
+  const { cart } = useAppContext()
 
   const loadFacilities = () => {
     setLoading(true)
@@ -33,23 +33,6 @@ export function ReservationScreen({ navigation }: { navigation: any }) {
   }, [])
 
   const summary = useMemo(() => cart.reduce((acc, item) => acc + Number(item.price ?? 0) * Number(item.amount ?? 1), 0), [cart])
-
-  const quickAdd = async (facility: Facility) => {
-    const facilityId = Number(facility.fid ?? 0)
-    if (!facilityId) {
-      return
-    }
-
-    const cartItem: CartItem = {
-      facility: facilityId,
-      name: String(facility.fname ?? 'Venue Reservation'),
-      price: 0,
-      amount: 1,
-      active: true,
-      type: 'venues'
-    }
-    await addToCart(cartItem)
-  }
 
   return (
     <Screen>
@@ -80,7 +63,6 @@ export function ReservationScreen({ navigation }: { navigation: any }) {
                       onPress={() => navigation.navigate('FacilityVenues', { facilityId, title: String(facility.fname ?? 'Facility') })}
                       disabled={!hasValidFacilityId}
                     />
-                    <PrimaryButton title="Quick Add" onPress={() => void quickAdd(facility)} disabled={!hasValidFacilityId} />
                   </View>
                 </>
               )

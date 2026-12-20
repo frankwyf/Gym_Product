@@ -1,5 +1,7 @@
 package com.gymmaster.controller;
 
+import javax.servlet.http.HttpServletRequest;
+
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.gymmaster.common.BackMsg;
 import com.gymmaster.entity.Customer;
@@ -35,17 +37,22 @@ public class LoginController {
     private final CustomerService customerService;
     private final AuthenticationManager authenticationManager;
     private final RedisCache redisCache;
+    private final com.gymmaster.mobile.MobileVerificationService verification;
 
     @PostMapping("/login")
-    public BackMsg<Map<String, String>> login(@Valid @RequestBody Customer customer) {
+    public BackMsg<Map<String, String>> login(@Valid @RequestBody Customer customer, HttpServletRequest request) {
+        if (!verification.allowPasswordAttempt("login:" + customer.getUsername().trim().toLowerCase(java.util.Locale.ROOT), request.getRemoteAddr()))
+            return BackMsg.error("Invalid username or password.");
         UsernamePasswordAuthenticationToken token =
                 new UsernamePasswordAuthenticationToken(customer.getUsername(), customer.getPassword());
         try {
             Authentication authenticate = authenticationManager.authenticate(token);
             LoginUser loginUser = (LoginUser) authenticate.getPrincipal();
             String uid = String.valueOf(loginUser.getCustomer().getUid());
-            String jwt = JwtUtil.createJWT(uid);
+            String sessionId = JwtUtil.getUUID();
+            String jwt = JwtUtil.createJWT(sessionId, uid, null);
             redisCache.setCacheObject("login" + uid, loginUser, 30, TimeUnit.MINUTES);
+            redisCache.setCacheObject("session:" + uid, sessionId, 30, TimeUnit.MINUTES);
 
             Map<String, String> map = new HashMap<>();
             map.put("token", jwt);
@@ -63,6 +70,7 @@ public class LoginController {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication != null && authentication.getPrincipal() instanceof LoginUser loginUser) {
             redisCache.deleteObject("login" + loginUser.getCustomer().getUid());
+            redisCache.deleteObject("session:" + loginUser.getCustomer().getUid());
         }
         return BackMsg.success("Logged out successfully.");
     }

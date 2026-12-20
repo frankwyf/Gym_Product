@@ -8,10 +8,9 @@
     "@react-navigation/native": "^7.1.19",
     "@react-navigation/native-stack": "^7.3.29",
     "expo": "~56.0.24",
-    "expo-av": "~16.0.7",
-    "expo-image-picker": "~56.0.25",
-    "expo-location": "~56.0.26",
+    "expo-secure-store": "~56.0.4",
     "expo-status-bar": "~56.0.4",
+    "expo-video": "~56.1.4",
     "react": "19.2.3",
     "react-native": "0.85.3",
     "react-native-gesture-handler": "~2.31.1",
@@ -33,14 +32,16 @@
     "transformIgnorePatterns": [
       "node_modules/(?!((jest-)?react-native|@react-native(-community)?)|expo(nent)?|@expo(nent)?/.*|@expo-google-fonts/.*|react-navigation|@react-navigation/.*|@unimodules/.*|unimodules|sentry-expo|native-base|react-native-svg)"
     ],
-    "collectCoverageFrom": ["src/**/*.{ts,tsx}"]
+    "collectCoverageFrom": [
+      "src/**/*.{ts,tsx}"
+    ]
   },
   "scripts": {
     "test": "jest",
     "test:coverage": "jest --coverage",
     "start": "expo start",
-    "android": "expo start --android",
-    "ios": "expo start --ios",
+    "android": "expo run:android",
+    "ios": "expo run:ios",
     "ios:bundle": "expo export --platform ios --output-dir ../.dev/ios-export --max-workers 2",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",

@@ -1,5 +1,7 @@
-import { useEffect, useMemo, useState } from 'react'
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native'
+import { useCallback, useRef, useState } from 'react'
+import { Alert, Pressable, StyleSheet, Text } from 'react-native'
+import { useFocusEffect } from '@react-navigation/native'
+import { ApiError } from '../../api/client'
 import { gymApi } from '../../api/gymApi'
 import { InfoRow } from '../../components/InfoRow'
 import { PrimaryButton } from '../../components/PrimaryButton'
@@ -8,188 +10,109 @@ import { SectionCard } from '../../components/SectionCard'
 import { colors, spacing } from '../../constants/theme'
 import { useAppContext } from '../../hooks/useAppContext'
 import { useI18n } from '../../hooks/useI18n'
-import type { Account, CartItem } from '../../types/models'
+import type { Account, PendingBooking } from '../../types/models'
+import { getPendingBooking, setPendingBooking } from '../../utils/storage'
 
 export function OrdersScreen() {
   const { t } = useI18n()
   const { token, cart, clearCart } = useAppContext()
+  const [uid, setUid] = useState<number | null>(null)
   const [accounts, setAccounts] = useState<Account[]>([])
-  const [selectedAccountId, setSelectedAccountId] = useState<number | null>(null)
-  const [paying, setPaying] = useState(false)
-  const [paidReservations, setPaidReservations] = useState<CartItem[]>([])
+  const [selected, setSelected] = useState<number | null>(null)
+  const [pending, setPending] = useState<PendingBooking | null>(null)
+  const [reservations, setReservations] = useState<Array<Record<string, unknown>>>([])
   const [bills, setBills] = useState<unknown[]>([])
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const lock = useRef(false)
+  const [revision, setRevision] = useState(0)
 
-  const selectedAccount = useMemo(() => {
-    if (!selectedAccountId) {
-      return null
-    }
-    return accounts.find((account) => Number(account.aid ?? 0) === selectedAccountId) ?? null
-  }, [accounts, selectedAccountId])
+  useFocusEffect(useCallback(() => {
+    let active = true
+    if (!token) return
+    setFailed(false)
+    Promise.all([gymApi.userId(token), gymApi.accounts(token), gymApi.paidReservations(token), gymApi.bills(token)])
+      .then(async ([user, wallet, paid, bill]) => {
+        const saved = await getPendingBooking(user.data)
+        if (!active) return
+        setUid(user.data); setPending(saved)
+        const available = (wallet.data ?? []).filter((a) => (a.active ?? a.isActive) && a.aid != null)
+        setAccounts(available); setSelected(available[0]?.aid ?? null)
+        setReservations((paid.data ?? []) as Array<Record<string, unknown>>)
+        setBills(bill.data ?? [])
+      }).catch(() => { if (active) setFailed(true) })
+    return () => { active = false }
+  }, [token, revision]))
 
-  const total = useMemo(() => cart.reduce((sum, item) => {
-    const price = Number(item.price ?? 0)
-    const amount = Number(item.amount ?? 1)
-    return sum + price * amount
-  }, 0), [cart])
-
-  const refreshRemoteData = () => {
-    if (!token) {
-      return
-    }
-
-    Promise.all([gymApi.accounts(token), gymApi.paidReservations(token), gymApi.bills(token)])
-      .then(([accountsRes, reservationRes, billRes]) => {
-        const nextAccounts = accountsRes.data ?? []
-        setAccounts(nextAccounts)
-        setPaidReservations(reservationRes.data ?? [])
-        setBills(billRes.data ?? [])
-
-        if (nextAccounts.length > 0 && !selectedAccountId) {
-          setSelectedAccountId(Number(nextAccounts[0]?.aid ?? 0) || null)
-        }
-      })
-      .catch(() => {
-        setAccounts([])
-        setPaidReservations([])
-        setBills([])
-      })
-  }
-
-  useEffect(() => {
-    if (!token) {
-      return
-    }
-    refreshRemoteData()
-  }, [token])
-
-  const payNow = async () => {
-    if (!token) {
-      Alert.alert(t('orders.loginRequired'), t('orders.loginFirst'))
-      return
-    }
-    if (cart.length === 0) {
-      Alert.alert(t('auth.tips'), t('orders.noUnpaid'))
-      return
-    }
-    if (!selectedAccountId) {
-      Alert.alert(t('auth.tips'), t('orders.selectAccount'))
-      return
-    }
-    if (!selectedAccount) {
-      Alert.alert(t('auth.tips'), t('orders.accountUnavailable'))
-      return
-    }
-    const accountBalance = Number(selectedAccount.balance ?? 0)
-    if (!Number.isNaN(accountBalance) && accountBalance < total) {
-      Alert.alert(t('orders.insufficientBalance'), t('orders.balanceLow'))
-      return
-    }
-
+  const submit = async (booking: PendingBooking, owner: number) => {
+    if (!token || lock.current) return
+    lock.current = true; setBusy(true)
     try {
-      setPaying(true)
-      const result = await gymApi.payBill(token, selectedAccountId, total, cart)
-      if (result.code === 0) {
-        Alert.alert(t('orders.paymentFailed'), result.msg ?? 'Unknown backend rejection')
-        return
-      }
+      await setPendingBooking(owner, booking)
+      setPending(booking)
+      const result = await gymApi.book(token, booking)
+      if (result.code !== 1 || !result.data) throw new Error('Unconfirmed booking')
       await clearCart()
-      Alert.alert(t('register.success'), t('orders.paymentSuccess'))
-      refreshRemoteData()
+      await setPendingBooking(owner, null)
+      setPending(null)
+      setRevision((n) => n + 1)
+      Alert.alert(t('booking.success'))
     } catch (error) {
-      Alert.alert(t('orders.paymentFailed'), String(error))
-    } finally {
-      setPaying(false)
-    }
+      if (error instanceof ApiError && (error.status === 422 || error.status === 400)) {
+        await setPendingBooking(owner, null)
+        setPending(null)
+      }
+      Alert.alert(t('booking.failed'), pending ? t('booking.resume') : undefined)
+    } finally { lock.current = false; setBusy(false) }
   }
 
-  const formatPaidItem = (item: CartItem) => {
-    const name = item.name ?? 'Reservation'
-    const amount = Number(item.amount ?? 1)
-    const price = Number(item.price ?? 0)
-    return `${name} · x${amount} · ¥${price}`
+  const confirm = async () => {
+    if (!token || uid == null || lock.current) return
+    if (pending) { await submit(pending, uid); return }
+    const item = cart[0]
+    if (!item?.venue || !item.date || !item.period || !selected) return
+    lock.current = true; setBusy(true)
+    try {
+      const quote = await gymApi.quoteBooking(token, item.venue, item.date, item.period)
+      if (quote.code !== 1 || !quote.data?.requestId) throw new Error('Invalid quote')
+      const booking: PendingBooking = { requestId: quote.data.requestId, venueId: item.venue, date: item.date,
+        period: item.period, accountId: selected, expectedAmount: quote.data.amount }
+      Alert.alert(t('booking.confirm'), quote.data.venueName + ' · ¥' + quote.data.amount, [
+        { text: t('common.cancel'), style: 'cancel' },
+        { text: t('booking.confirm'), onPress: () => void submit(booking, uid) }
+      ], { cancelable: true })
+    } catch { Alert.alert(t('booking.failed')) }
+    finally { lock.current = false; setBusy(false) }
   }
 
-  const formatBill = (bill: unknown) => {
-    if (bill && typeof bill === 'object') {
-      const anyBill = bill as Record<string, unknown>
-      const bid = anyBill.bid ?? anyBill.id ?? '-'
-      const totalValue = anyBill.total ?? anyBill.money ?? anyBill.amount ?? '-'
-      const status = anyBill.status ?? anyBill.state ?? 'unknown'
-      return `Bill #${String(bid)} · total ${String(totalValue)} · ${String(status)}`
-    }
-    return String(bill)
-  }
-
-  return (
-    <Screen>
-      <SectionCard title={t('orders.unpaid')} subtitle={t('orders.unpaidSubtitle')}>
-        {cart.map((item, index) => (
-          <View key={`${item.name ?? index}`} style={styles.rowCard}>
-            <InfoRow label="Name" value={item.name} />
-            <InfoRow label="Amount" value={item.amount} />
-            <InfoRow label="Price" value={`¥${item.price ?? 0}`} />
-          </View>
-        ))}
-        <InfoRow label={t('orders.total')} value={`¥${total.toFixed(2)}`} />
-      </SectionCard>
-
-      <SectionCard title={t('orders.selectPay')} subtitle={t('orders.selectPaySubtitle')}>
-        {accounts.map((account, index) => {
-          const aid = Number(account.aid ?? 0)
-          const active = selectedAccountId === aid
-          return (
-            <Pressable key={`${aid || index}`} onPress={() => setSelectedAccountId(aid)} style={[styles.accountItem, active ? styles.accountItemActive : null]}>
-              <Text style={styles.accountTitle}>{`Account ${account.aid ?? '-'}`}</Text>
-              <Text style={styles.accountMeta}>{`${account.method ?? 'Unknown'} · Balance ¥${account.balance ?? 0}`}</Text>
-            </Pressable>
-          )
-        })}
-        <PrimaryButton title={paying ? t('orders.paying') : t('orders.payNow')} onPress={() => void payNow()} disabled={paying || cart.length === 0 || !selectedAccountId} />
-      </SectionCard>
-
-      <SectionCard title={t('orders.paidReservations')} subtitle={`Loaded ${paidReservations.length} item(s)`}>
-        {paidReservations.map((item, index) => (
-          <Text key={`${item.name ?? index}`} style={styles.text}>{formatPaidItem(item)}</Text>
-        ))}
-      </SectionCard>
-
-      <SectionCard title={t('orders.bills')} subtitle={`Loaded ${bills.length} bill record(s)`}>
-        {bills.map((bill, index) => (
-          <Text key={index} style={styles.text}>{formatBill(bill)}</Text>
-        ))}
-      </SectionCard>
-    </Screen>
-  )
+  return <Screen>
+    <SectionCard title={t('orders.unpaid')} subtitle={t('booking.wallet')}>
+      {failed && <Text style={styles.text}>{t('booking.failed')}</Text>}
+      {cart.map((item, i) => <InfoRow key={i} label={item.name ?? '-'} value={[item.date, item.period].join(' · ')} />)}
+      {pending ? <PrimaryButton title={t('booking.resume')} disabled={busy} onPress={() => void confirm()} /> : <>
+        {accounts.map((account) => <Pressable key={account.aid} onPress={() => setSelected(account.aid ?? null)}
+          style={[styles.account, selected === account.aid && styles.active]}>
+          <Text style={styles.text}>#{account.aid} · ¥{account.balance}</Text>
+        </Pressable>)}
+        <PrimaryButton title={t('booking.confirm')} disabled={busy || failed || uid == null || !cart[0]?.date || !selected}
+          onPress={() => void confirm()} />
+        {cart.length > 0 && <PrimaryButton title={t('common.cancel')} secondary disabled={busy} onPress={() => void clearCart()} />}
+      </>}
+    </SectionCard>
+    <SectionCard title={t('orders.paidReservations')}>
+      {reservations.map((r, i) => <Text key={i} style={styles.text}>{'#' + r.rid + ' · ' + r.rdate + ' · ' + r.period}</Text>)}
+    </SectionCard>
+    <SectionCard title={t('orders.bills')}>
+      {bills.map((b, i) => {
+        const bill = b as Record<string, unknown>
+        return <Text key={i} style={styles.text}>{'#' + bill.bid + ' · ' + bill.vname + ' · ¥' + bill.figure}</Text>
+      })}
+    </SectionCard>
+  </Screen>
 }
 
 const styles = StyleSheet.create({
-  rowCard: {
-    backgroundColor: colors.surfaceAlt,
-    borderRadius: 16,
-    padding: spacing.md,
-    gap: spacing.xs
-  },
-  accountItem: {
-    backgroundColor: colors.surfaceAlt,
-    borderRadius: 14,
-    padding: spacing.md,
-    gap: 4,
-    borderWidth: 1,
-    borderColor: colors.border
-  },
-  accountItemActive: {
-    borderColor: colors.primary
-  },
-  accountTitle: {
-    color: colors.text,
-    fontWeight: '700'
-  },
-  accountMeta: {
-    color: colors.textMuted,
-    fontSize: 13
-  },
-  text: {
-    color: colors.textMuted,
-    lineHeight: 20
-  }
+  text: { color: colors.text },
+  account: { padding: spacing.md, borderRadius: 12, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surfaceAlt },
+  active: { borderColor: colors.primary }
 })

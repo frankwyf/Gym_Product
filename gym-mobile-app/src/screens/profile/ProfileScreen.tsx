@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Alert, StyleSheet, Text, View } from 'react-native'
+import { Alert, StyleSheet, Text, TextInput, View } from 'react-native'
 import { gymApi } from '../../api/gymApi'
 import { InfoRow } from '../../components/InfoRow'
 import { PrimaryButton } from '../../components/PrimaryButton'
@@ -8,6 +8,7 @@ import { SectionCard } from '../../components/SectionCard'
 import { colors } from '../../constants/theme'
 import { useAppContext } from '../../hooks/useAppContext'
 import { useI18n } from '../../hooks/useI18n'
+import { getPendingBooking } from '../../utils/storage'
 import type { Account, CustomerProfile } from '../../types/models'
 
 export function ProfileScreen({ navigation }: { navigation: any }) {
@@ -15,6 +16,32 @@ export function ProfileScreen({ navigation }: { navigation: any }) {
   const { t } = useI18n()
   const [profile, setProfile] = useState<CustomerProfile | null>(null)
   const [accounts, setAccounts] = useState<Account[]>([])
+  const [deletionPassword, setDeletionPassword] = useState('')
+  const [deleting, setDeleting] = useState(false)
+
+  const requestDeletion = () => {
+    if (!token || !deletionPassword || deleting) return
+    Alert.alert(t('profile.deleteRequest'), t('profile.deleteConfirm'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      { text: t('profile.deleteRequest'), style: 'destructive', onPress: () => void (async () => {
+        setDeleting(true)
+        try {
+          const uid = (await gymApi.userId(token)).data
+          if (await getPendingBooking(uid)) {
+            Alert.alert(t('booking.resume'))
+            navigation.navigate('Orders')
+            return
+          }
+          const result = await gymApi.requestDeletion(token, deletionPassword)
+          if (result.code !== 1) { Alert.alert(t('profile.deleteFailed')); return }
+          setDeletionPassword('')
+          await setToken(null)
+          Alert.alert(t('profile.deleteReceived'))
+        } catch { Alert.alert(t('profile.deleteFailed')) }
+        finally { setDeleting(false) }
+      })() }
+    ])
+  }
 
   useEffect(() => {
     if (!token) {
@@ -41,18 +68,6 @@ export function ProfileScreen({ navigation }: { navigation: any }) {
     await setToken(null)
   }
 
-  const handleUpgrade = async (account: Account) => {
-    if (!token || !account.aid) {
-      return
-    }
-    try {
-      await gymApi.upgradeMembership(token, account.aid, 'silver member')
-      Alert.alert('Upgrade', 'Membership upgrade request submitted.')
-    } catch (error) {
-      Alert.alert('Upgrade failed', String(error))
-    }
-  }
-
   return (
     <Screen>
       <SectionCard title={t('profile.title')} subtitle={t('profile.subtitle')}>
@@ -74,6 +89,9 @@ export function ProfileScreen({ navigation }: { navigation: any }) {
               <PrimaryButton title={t('profile.orders')} secondary onPress={() => navigation.navigate('Orders')} />
               <PrimaryButton title={t('profile.checkin')} secondary onPress={() => navigation.navigate('CheckIn')} />
               <PrimaryButton title={t('profile.addresses')} secondary onPress={() => navigation.navigate('Addresses')} />
+              <TextInput style={styles.input} value={deletionPassword} onChangeText={setDeletionPassword}
+                secureTextEntry placeholder={t('profile.deletePassword')} placeholderTextColor={colors.textMuted} />
+              <PrimaryButton title={t('profile.deleteRequest')} secondary disabled={!deletionPassword || deleting} onPress={requestDeletion} />
               <PrimaryButton title={t('profile.logout')} secondary onPress={() => void handleLogout()} />
             </View>
           </>
@@ -85,13 +103,12 @@ export function ProfileScreen({ navigation }: { navigation: any }) {
         )}
       </SectionCard>
 
-      <SectionCard title="Accounts" subtitle="Wallet accounts and quick membership upgrade actions.">
+      <SectionCard title="Accounts" subtitle="Existing wallet accounts.">
         {accounts.map((account, index) => (
           <View key={`${account.aid ?? index}`} style={styles.accountCard}>
             <InfoRow label="Account" value={account.aid} />
             <InfoRow label="Balance" value={`¥${account.balance ?? 0}`} />
             <InfoRow label="Method" value={account.method ?? 'Unknown'} />
-            <PrimaryButton title="Upgrade via this account" onPress={() => void handleUpgrade(account)} />
           </View>
         ))}
       </SectionCard>
@@ -100,6 +117,7 @@ export function ProfileScreen({ navigation }: { navigation: any }) {
 }
 
 const styles = StyleSheet.create({
+  input: { padding: 12, color: colors.text, borderWidth: 1, borderColor: colors.border, borderRadius: 12 },
   languageRow: {
     gap: 8
   },

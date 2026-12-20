@@ -2,6 +2,7 @@ package com.gymmaster.config;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.annotation.method.configuration.EnableGlobalMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -51,24 +52,31 @@ public class SecurityConfig extends WebSecurityConfigurerAdapter {
                 .sessionManagement().sessionCreationPolicy(SessionCreationPolicy.STATELESS)
                 .and()
                 .authorizeRequests()
-                .antMatchers(
-                        "/loginCus/login",
-                        "/loginCus/requestPasswordReset",
-                        "/loginCus/resetPassword")
+                .antMatchers("/customer/register", "/getCaptcha", "/getCaptchaReset",
+                        "/loginCus/getEmails", "/loginCus/requestPasswordReset", "/loginCus/resetPassword")
+                .denyAll()
+                .antMatchers("/bill/pay", "/account/add", "/account/edit", "/account/delete",
+                        "/customer/vipMem", "/reservation/add", "/reservation/update").denyAll()
+                .antMatchers(HttpMethod.DELETE, "/customer").denyAll()
+                .antMatchers(HttpMethod.POST, "/posts/**", "/file/upload/posts").denyAll()
+                .antMatchers("/reservation/page", "/reservation/page/**", "/reservation/find*", "/bill/page/**").hasAuthority("ROLE_ADMIN")
+                .antMatchers(HttpMethod.PUT, "/reservation/ban", "/venue/edit").hasAuthority("ROLE_ADMIN")
+                .antMatchers(HttpMethod.POST, "/mobile/v1/auth/code", "/mobile/v1/auth/register", "/mobile/v1/auth/reset")
                 .permitAll()
-                .antMatchers("/customer/register")
-                .anonymous()
-                .antMatchers("/getCaptcha", "/getCaptchaReset")
-                .anonymous()
+                .antMatchers("/loginCus/login")
+                .permitAll()
                 .antMatchers("/health/**", "/actuator/health", "/actuator/info")
                 .permitAll()
-                .antMatchers(
+                .antMatchers(HttpMethod.GET,
                         "/swagger-ui.html",
                         "/swagger-ui/**",
                         "/v3/api-docs",
                         "/v3/api-docs/**")
                 .permitAll()
-                .antMatchers(
+                .antMatchers(HttpMethod.POST, "/until/addCourse").hasAuthority("ROLE_ADMIN")
+                .antMatchers(HttpMethod.PUT, "/until/updateCourse").hasAuthority("ROLE_ADMIN")
+                .antMatchers(HttpMethod.DELETE, "/until/Course/Delete/**").hasAuthority("ROLE_ADMIN")
+                .antMatchers(HttpMethod.GET,
                         "/until/**",
                         "/venue/getById",
                         "/venue/getByName",

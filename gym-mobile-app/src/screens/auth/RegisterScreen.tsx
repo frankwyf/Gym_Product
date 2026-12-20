@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { validPassword } from '../../utils/password'
 import { Alert, StyleSheet, TextInput, View } from 'react-native'
 import { gymApi } from '../../api/gymApi'
 import { PrimaryButton } from '../../components/PrimaryButton'
@@ -18,22 +19,20 @@ export function RegisterScreen({ navigation }: { navigation: any }) {
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [captcha, setCaptcha] = useState('')
-  const [serverCaptcha, setServerCaptcha] = useState('')
   const [loading, setLoading] = useState(false)
 
   const getCode = async () => {
-    if (!emailPattern.test(email.trim())) {
+    if (!username.trim() || !emailPattern.test(email.trim())) {
       Alert.alert(t('auth.tips'), t('register.invalidEmail'))
       return
     }
 
     try {
-      const result = await gymApi.getCaptcha(email.trim())
+      const result = await gymApi.requestCode('REGISTER', username.trim(), email.trim())
       if (result.code !== 1) {
         Alert.alert(t('register.getCodeFailed'), result.msg ?? 'Unknown error')
         return
       }
-      setServerCaptcha(String(result.data ?? ''))
       Alert.alert(t('register.codeSent'), t('register.codeRequested'))
     } catch (error) {
       Alert.alert(t('register.getCodeFailed'), String(error))
@@ -49,7 +48,7 @@ export function RegisterScreen({ navigation }: { navigation: any }) {
       Alert.alert(t('auth.tips'), t('register.invalidEmail'))
       return
     }
-    if (password.length < 6 || password.length > 20) {
+    if (!validPassword(password)) {
       Alert.alert(t('auth.tips'), t('register.passwordRule'))
       return
     }
@@ -57,7 +56,7 @@ export function RegisterScreen({ navigation }: { navigation: any }) {
       Alert.alert(t('auth.tips'), t('register.passwordMismatch'))
       return
     }
-    if (!serverCaptcha || captcha.trim() !== serverCaptcha.trim()) {
+    if (!/^[0-9]{8}$/.test(captcha.trim())) {
       Alert.alert(t('auth.tips'), t('register.invalidCode'))
       return
     }
@@ -69,7 +68,8 @@ export function RegisterScreen({ navigation }: { navigation: any }) {
         lastName: lastName.trim(),
         username: username.trim(),
         email: email.trim(),
-        password
+        password,
+        code: captcha.trim()
       })
       if (result.code !== 1) {
         Alert.alert(t('register.registerFailed'), String(result.msg ?? result.data ?? 'Unknown error'))

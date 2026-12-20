@@ -1,43 +1,35 @@
-# iOS 首发路线
+# iOS 交付与验收
 
-继续用现有 Expo / React Native 工程交付 iPhone App。仓库已经有 `npm run ios`、iOS 权限声明和五个主 Tab；当前 `app.json` 缺正式 Bundle ID，发布工作流也未构建 iOS 二进制。SwiftUI 整体重写会复制现有的导航、状态、国际化和接口适配。遇到确实需要原生能力的功能时，先用 Expo 模块或配置插件，再评估单个 Swift 模块。
+## 实现范围
 
-## 首发功能边界
+现有 Expo / React Native 工程提供 iPhone 界面，保留首页、场馆、课程、公告、视频、搜索和会员资料。注册与重置使用邮件验证码，登录会话存入设备 Keychain。预约选择上海时区的日期与时段，服务端核价、锁定场馆与钱包、校验容量，事务内写入预约与账单。重复请求使用同一请求 ID，弱网后可恢复未确认的预约。钱包仅展示现有余额，预约从余额扣款。暂未接入充值、会员购买或外部支付。
 
-| 能力 | 现状与工作量 | TestFlight 验收 |
-| --- | --- | --- |
-| 首页、目录、场馆/课程/公告 | 已有首页聚合、搜索、详情与视频入口。列表调用与实际路由需核对；视频现用 `expo-av`。 | 模拟器和 iPhone 均能浏览、搜索、打开详情；断网、空列表、过期链接有可恢复提示。视频保留时用匹配 SDK 的 `expo-video` 并验证真机播放。 |
-| 登录、资料、注册、找回、账户删除 | 已有登录/注册/重置页面；后几项依赖 L1 契约。现有历史删除接口不等同于面向当前用户的完整账户删除流程。 | 登录恢复、退出、会话过期和切换账户；注册开放后验证收件、重置和在 App 内发起账户删除。 |
-| 日期和时段、预约、我的订单 | 详情页读首日 `cap`；列表调用 `facility/getAllFacilities`，与独立后端现有路由表不匹配。草稿用从 0 开始的 UI 序号，缺日期与设施，后端按 1 到 8 识别正常时段。 | 复用已存在的设施读取能力；选日期与时段，下单、失败重试、刷新剩余量和读取自己的订单通过。用户看到的时段标签、时区、金额和状态与服务端一致。 |
-| 付费、钱包、会员升级 | 账户增改删的 HTTP 方法和参数格式有差异。支付从客户端传商品和总价，L1 前不满足真实结算要求。 | 默认只用模拟结算或无需付费的预约；钱包和升级入口按开关控制，真实支付交给独立验收。 |
-| 社区、签到与地址 | 发帖/评论/上传的参数与响应形状需联调；签到、地址是本地功能。 | 默认首批内测关闭公开发帖及评论；开放 UGC 前补举报、屏蔽、审核、联系入口与处理流程。地址与签到若进入首发，标示本机状态并验证换号、登出与保留规则。 |
-| AI 助手 | 新功能，依赖 L3 的数据、权限与评估。 | 与 iOS 主流程独立开关，关闭后目录、预约与搜索照常可用。 |
+社区仅提供文字帖子。新帖进入待审核队列，获批后才向其他会员展示。会员可举报、屏蔽作者和解除屏蔽。旧社区数据不会自动获得批准。签到和地址仅保存在本机，不能作为门禁或配送凭证。AI 功能的路线与数据边界见 [AI 产品计划](ai-product-plan.md)，本次未接入模型服务。
 
-## 接口收敛
+## 配置与数据库
 
-从 [移动 API](../../gym-mobile-app/src/api/gymApi.ts) 与 [会员控制器](../../gymMaster/src/main/java/com/gymmaster/controller) 生成契约差异表，逐条写明 route、HTTP 方法、请求位置、鉴权、状态、响应 DTO、错误码和替代期。重点包括：
+1. 在独立测试库验证备份和恢复。审查 [迁移脚本](../../gymMaster/migrations/20261220_mobile_booking.sql) 开头的重名、重复邮箱查询，处理冲突后再执行。脚本增加预约幂等记录、删除申请和社区治理表，并调整帖子内容字符集。DDL 可能锁表，需安排维护窗口。脚本尚未应用到生产数据库。
+2. 设置 `GYMMASTER_JWT_KEY`、数据库、Redis、SMTP 和允许的 Web 来源。JWT 密钥应为至少 32 字节的随机密钥经 Base64 编码。邮件服务器需要可用的发件账号。后端仅通过 HTTPS 反向代理提供给设备。
+3. 设置 `APP_ENV=production` 和 `EXPO_PUBLIC_API_URL=https://api.example.com/`。生产配置会拒绝 IP、内网主机名、HTTP 和带凭据的 URL。域名解析、证书和访问权限仍需单独验证。
+4. 旧客户端的注册、验证码、钱包修改、支付和预约写入接口已停用。先协调 Web 和微信端迁移。旧会话需要重新登录。管理权限目前没有接入员工角色，受保护的管理写接口需要补齐角色系统后才能恢复。旧公开读接口仍需单独完成访问控制审计。
 
-- 设施列表使用正确的公开读接口；新增日期与时段契约时明确场馆时区、营业日、容量及满位错误。选择项只传业务标识、数量与报价或请求 ID；价格、优惠、可用量均由服务端核算。
-- 统一登录、邮件重置和会话错误。兼容期接收现有 `token` 与标准 Bearer 头，客户端以单一入口处理 401。过期必须明确提示，自动请求重试不重复扣款。
-- Profile 改为只返回展示字段的 DTO。社区统一媒体 ID 与请求体；App 由客户端适配旧 `BackMsg` 到统一错误类型，页面只用标准化结果。
-- 签约接口从小而稳定的会员 v1 契约开始。先手写薄 API 客户端；只有 OpenAPI 检查可避免契约漂移后才引入代码生成。
+## 审核与删除
 
-## 构建和安全
+管理员在 `mobile_post_review` 审核待审内容，更新为 `approved` 或 `rejected`。定期检查 `mobile_content_report`，必要时撤下内容并处理投诉。运营团队需提供可联系的支持渠道和内容政策。现有客户端不会自动审核旧帖。
 
-1. Luna 先按 [Expo SDK 56](https://docs.expo.dev/versions/v56.0.0/) 的配套版本和最低 Node 20.19.x 验证现有锁文件。选择实施时受支持且通过 npm、Expo 原生模块和 Android 回归的 Node LTS。只在平台支持或关键依赖需要时，单独开分支跨 SDK 升级。
-2. 开发、测试、发布各有可辨识版本和 API 配置。正式构建明确要求 HTTPS 测试/生产域名，拒绝 localhost、默认内网地址及全局 ATS 豁免。`EXPO_PUBLIC_*` 适用于公开配置。
-3. 使用 [Expo SecureStore](https://docs.expo.dev/versions/v56.0.0/sdk/securestore/) 把会话存到 iOS Keychain，明确旧 AsyncStorage token 的迁移或重新登录策略；只保留必要本地信息，处理错误状态与清理，确认 Keychain 跨重装的实际行为。
-4. 优先通过本地 Xcode 与 Expo 开发构建验证，签名可选择 Xcode 本地归档或 [EAS iOS 构建、提交](https://docs.expo.dev/submit/ios/)。固定 Bundle ID、最低系统版本、使用的 Xcode、签名归属和构建来源。按 [Apple 当期上传要求](https://developer.apple.com/support/upcoming-requirements/) 核对 App Store Connect 接收的 Xcode/SDK。
-5. 依首发功能选择权限。准备无网络、弱网、过期会话、低内存以及前后台切换的验证；验证 VoiceOver、动态字体、键盘和安全区、深浅色实际策略、触达区域与语言回退。若继续声明支持 iPad，补 iPad 验收，否则把首发设备范围在配置中明确。
-6. 上架材料覆盖隐私政策、数据类型与用途、依赖隐私清单与 Required Reason API、支持联系和审核账号。提供注册时按 [Apple 账户删除要求](https://developer.apple.com/help/app-review/guideline-reference/5-1-1-account-deletion) 支持 App 内发起删除；开放社区按 [Apple 审核规则](https://developer.apple.com/app-store/review/guidelines/) §1.2 完成治理。到店消费与 App 内数字内容分别按 §3.1 核对支付类型，真实商用另行确定渠道和退款边界。用 [OWASP MASVS](https://mas.owasp.org/MASVS/) 做移动端验收索引。
+账户删除需要用户在个人页重新输入密码并确认。服务端记录到 `mobile_account_deletion_request` 并撤销当前会话。运营人员须及时核实并完成删除或依法保留必要账单，记录处理状态并通知用户。当前没有自动删除或通知系统，正式开放前需确认保留政策、建立处理人员与时限，并验证完整删除流程。用户在运营处理前仍可重新登录。
 
-## 交付回执
+## 验证
 
-| 结果 | 需要保留的证据 |
-| --- | --- |
-| 模拟器通过 | 源提交、工具链和完整冒烟路径，含失败分支 |
-| 真机开发构建通过 | 型号、系统版本、构建编号和权限/存储/网络验收 |
-| TestFlight 可用 | App Store Connect 构建编号、处理结果、授权测试组与设备安装证据 |
-| App Store 上架 | 单独提交审批和实际状态；另有已核实的隐私、支付、内容治理材料 |
+- 在 `gym-mobile-app` 执行 `npm ci --legacy-peer-deps`、`npm run typecheck`、`npm test -- --runInBand`、`npm run check:deps` 和 `npm run ios:bundle`。
+- 后端执行 `mvn -f gymMaster/pom.xml test`。GitHub 的 Mobile integration 工作流使用独立 MySQL、Redis 和合成数据，覆盖注册、重置、会话撤销、并发抢位、重复请求、钱包归属及社区治理。测试不会读取原始 SQL 数据导出。
+- iOS native verification 在标准 macOS runner 上生成原生项目并执行未签名模拟器编译。需要 Xcode 26.4 或更新版本。通过编译后仍需模拟器交互和真实设备验收。
+- 本地有完整 Xcode 时可在移动工程目录执行 `npx expo prebuild --platform ios`、`npx expo run:ios`。生成的原生目录不提交。
 
-测试环境与本地数据可安全重置。发布回退优先利用服务端关停开关和兼容旧版 API；原生依赖变更通过新构建替换和用户升级处理。
+## 签名与发布
+
+Bundle ID 暂定为 `com.frankwyf.gymproduct`，正式提交前需确认归属与可用性。TestFlight 需要 Apple Developer Program 团队、签名证书、描述文件和 App Store Connect 应用记录。当前工作区没有可用签名身份或完整 Xcode。未购买会员、上传构建或创建付费服务。
+
+由有权限的团队选择本地 Xcode 归档，或使用已经授权且费用可控的构建渠道。提交前准备隐私政策、数据收集声明、支持网址、审核账号、截图和账户删除处理流程。测试真实邮件、HTTPS、弱网恢复、登出换号、VoiceOver 与真机播放。应用商店审核和 TestFlight 发布需要独立验证实际状态。
+
+参考 [Expo iOS 提交](https://docs.expo.dev/submit/ios/)、[Apple 账户删除要求](https://developer.apple.com/help/app-store-connect/manage-submissions-to-app-review/overview-of-submitting-for-review/)、[Apple 审核规则](https://developer.apple.com/app-store/review/guidelines/)。

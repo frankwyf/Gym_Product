@@ -59,6 +59,10 @@ public class CurrentUserResolver {
         try {
             Claims claims = JwtUtil.parseJWT(token);
             String userid = claims.getSubject();
+            String activeSession = redisCache.getCacheObject("session:" + userid);
+            if (claims.getId() == null || !claims.getId().equals(activeSession)) {
+                throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Session expired.");
+            }
             LoginUser user = redisCache.getCacheObject("login" + userid);
             if (user == null) {
                 throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Session expired.");

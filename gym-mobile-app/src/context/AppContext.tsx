@@ -1,8 +1,9 @@
 import React, { createContext, useEffect, useMemo, useState } from 'react'
 import type { PropsWithChildren } from 'react'
 import type { CartItem } from '../types/models'
+import { setUnauthorizedHandler } from '../api/client'
 import type { Locale } from '../i18n'
-import { getStoredCart, getStoredLocale, getStoredToken, setStoredCart, setStoredLocale, setStoredToken } from '../utils/storage'
+import { clearAccountStorage, getStoredCart, getStoredLocale, getStoredToken, setStoredCart, setStoredLocale, setStoredToken } from '../utils/storage'
 
 type AppContextValue = {
   token: string | null
@@ -25,13 +26,28 @@ export function AppProvider({ children }: PropsWithChildren) {
   const [initialized, setInitialized] = useState(false)
 
   useEffect(() => {
-    Promise.all([getStoredToken(), getStoredCart(), getStoredLocale()]).then(([storedToken, storedCart, storedLocale]) => {
+    getStoredToken().then(async (storedToken) => {
+      const [storedCart, storedLocale] = await Promise.all([storedToken ? getStoredCart() : Promise.resolve([]), getStoredLocale()])
       updateToken(storedToken)
       updateCart(storedCart)
       updateLocale(storedLocale ?? 'en')
+    }).catch(() => {
+      updateToken(null)
+      updateCart([])
+    }).finally(() => {
       setInitialized(true)
     })
   }, [])
+
+  useEffect(() => {
+    setUnauthorizedHandler((expiredToken) => {
+      if (expiredToken !== token) return
+      updateToken(null)
+      updateCart([])
+      void setStoredToken(null).then(clearAccountStorage).catch(() => {})
+    })
+    return () => setUnauthorizedHandler()
+  }, [token])
 
   const value = useMemo<AppContextValue>(() => ({
     token,
@@ -39,8 +55,19 @@ export function AppProvider({ children }: PropsWithChildren) {
     locale,
     initialized,
     setToken: async (nextToken) => {
-      updateToken(nextToken)
+      if (!nextToken) {
+        await setStoredToken(null)
+        updateToken(null)
+        updateCart([])
+        await clearAccountStorage()
+        return
+      }
+      if (nextToken !== token) {
+        await clearAccountStorage()
+        updateCart([])
+      }
       await setStoredToken(nextToken)
+      updateToken(nextToken)
     },
     setCart: async (items) => {
       updateCart(items)
