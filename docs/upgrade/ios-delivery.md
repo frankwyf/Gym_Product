@@ -11,7 +11,7 @@
 1. 在独立测试库验证备份和恢复。审查 [迁移脚本](../../gymMaster/migrations/20261220_mobile_booking.sql) 开头的重名、重复邮箱查询，处理冲突后再执行。脚本增加预约幂等记录、删除申请和社区治理表，并调整帖子内容字符集。DDL 可能锁表，需安排维护窗口。脚本尚未应用到生产数据库。
 2. 设置 `GYMMASTER_JWT_KEY`、数据库、Redis、SMTP 和允许的 Web 来源。JWT 密钥应为至少 32 字节的随机密钥经 Base64 编码。邮件服务器需要可用的发件账号。后端仅通过 HTTPS 反向代理提供给设备。
 3. 设置 `APP_ENV=production` 和 `EXPO_PUBLIC_API_URL=https://api.example.com/`。生产配置会拒绝 IP、内网主机名、HTTP 和带凭据的 URL。域名解析、证书和访问权限仍需单独验证。
-4. 旧客户端的注册、验证码、钱包修改、支付和预约写入接口已停用。先协调 Web 和微信端迁移。旧会话需要重新登录。管理权限目前没有接入员工角色，受保护的管理写接口需要补齐角色系统后才能恢复。旧公开读接口仍需单独完成访问控制审计。
+4. 旧客户端的注册、验证码、钱包修改、支付和预约写入接口已停用。先协调 Web 和微信端迁移。旧会话需要重新登录。管理权限目前没有接入员工角色，受保护的管理写接口需要补齐角色系统后才能恢复。公开教练接口仅返回展示字段，旧社区读写接口已停用。其他旧接口仍需单独完成访问控制审计。场馆如由其他系统写入，所有写入方须采用相同的场馆锁与容量校验。
 
 ## 审核与删除
 
@@ -23,7 +23,7 @@
 
 - 在 `gym-mobile-app` 执行 `npm ci --legacy-peer-deps`、`npm run typecheck`、`npm test -- --runInBand`、`npm run check:deps` 和 `npm run ios:bundle`。
 - 后端执行 `mvn -f gymMaster/pom.xml test`。GitHub 的 Mobile integration 工作流使用独立 MySQL、Redis 和合成数据，覆盖注册、重置、会话撤销、并发抢位、重复请求、钱包归属及社区治理。测试不会读取原始 SQL 数据导出。
-- iOS native verification 在标准 macOS runner 上生成原生项目并执行未签名模拟器编译。需要 Xcode 26.4 或更新版本。通过编译后仍需模拟器交互和真实设备验收。
+- iOS native verification 在标准 macOS runner 上生成原生项目并执行 Release 模拟器编译、安装和启动。需要 Xcode 26.4 或更新版本。启动冒烟通过后仍需模拟器交互和真实设备验收。
 - 本地有完整 Xcode 时可在移动工程目录执行 `npx expo prebuild --platform ios`、`npx expo run:ios`。生成的原生目录不提交。
 - 版本标签触发 iOS simulator release 工作流，向 GitHub Release 附加可在模拟器安装的 ZIP。设置仓库变量 `IOS_RELEASE_API_URL` 可使用 HTTPS 服务地址。未设置时使用模拟器本机的 `http://localhost:8087/`。该压缩包仅适用于模拟器。
 
@@ -33,4 +33,4 @@ Bundle ID 暂定为 `com.frankwyf.gymproduct`，正式提交前需确认归属�
 
 由有权限的团队选择本地 Xcode 归档，或使用已经授权且费用可控的构建渠道。提交前准备隐私政策、数据收集声明、支持网址、审核账号、截图和账户删除处理流程。测试真实邮件、HTTPS、弱网恢复、登出换号、VoiceOver 与真机播放。应用商店审核和 TestFlight 发布需要独立验证实际状态。
 
-参考 [Expo iOS 提交](https://docs.expo.dev/submit/ios/)、[Apple 账户删除要求](https://developer.apple.com/help/app-store-connect/manage-submissions-to-app-review/overview-of-submitting-for-review/)、[Apple 审核规则](https://developer.apple.com/app-store/review/guidelines/)。
+参考 [Expo iOS 提交](https://docs.expo.dev/submit/ios/)、[Apple 账户删除要求](https://developer.apple.com/go/?id=ar-ad-support)、[Apple 审核规则](https://developer.apple.com/app-store/review/guidelines/)。

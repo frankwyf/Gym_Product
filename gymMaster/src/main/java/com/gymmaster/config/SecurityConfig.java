@@ -58,6 +58,7 @@ public class SecurityConfig extends WebSecurityConfigurerAdapter {
                 .antMatchers("/bill/pay", "/account/add", "/account/edit", "/account/delete",
                         "/customer/vipMem", "/reservation/add", "/reservation/update").denyAll()
                 .antMatchers(HttpMethod.DELETE, "/customer").denyAll()
+                .antMatchers("/until/allPosts", "/until/specificPost", "/until/postComment", "/posts/init").denyAll()
                 .antMatchers(HttpMethod.POST, "/posts/**", "/file/upload/posts").denyAll()
                 .antMatchers("/reservation/page", "/reservation/page/**", "/reservation/find*", "/bill/page/**").hasAuthority("ROLE_ADMIN")
                 .antMatchers(HttpMethod.PUT, "/reservation/ban", "/venue/edit").hasAuthority("ROLE_ADMIN")

@@ -44,7 +44,7 @@ class MobileFlowIT {
                 "Refusing to modify a database other than the disposable CI database");
         for (String table : new String[]{"mobile_content_report", "mobile_blocked_author", "mobile_post_review",
                 "mobile_booking_request", "mobile_account_deletion_request", "posts", "bill", "reservation",
-                "account", "goal", "customer", "venue", "facility"}) db.update("DELETE FROM " + table);
+                "account", "goal", "customer", "venue", "facility", "course", "coach"}) db.update("DELETE FROM " + table);
         String hash = passwords.encode("test-password-123");
         for (int n = 0; n < 2; n++) {
             int uid = 101 + n;
@@ -75,6 +75,20 @@ class MobileFlowIT {
         var match = Pattern.compile("[0-9]{8}").matcher(text);
         assertTrue(match.find());
         return match.group();
+    }
+
+    @Test void publicCoachResponsesExcludeCredentialsAndSalary() throws Exception {
+        db.update("INSERT INTO coach(coaid,username,password,first_name,last_name,intro,salary) " +
+                "VALUES (1,'coach','private-hash','Test','Coach','Hello',1234)");
+        db.update("INSERT INTO course(couid,coaid,price,type,description) VALUES (1,1,10,'Yoga','Description')");
+        mvc.perform(get("/until/coaches")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].cname").value("Test Coach"))
+                .andExpect(jsonPath("$.data[0].password").doesNotExist())
+                .andExpect(jsonPath("$.data[0].salary").doesNotExist());
+        mvc.perform(get("/until/specificCourse").param("courseID", "1")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.coach.password").doesNotExist())
+                .andExpect(jsonPath("$.data.coach.salary").doesNotExist())
+                .andExpect(jsonPath("$.data.content").value("Description"));
     }
 
     @Test void registrationResetAndSessionRevocation() throws Exception {

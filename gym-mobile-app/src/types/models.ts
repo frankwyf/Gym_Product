@@ -31,6 +31,8 @@ export type Facility = {
 }
 
 export type Course = {
+  couid?: number
+  description?: string
   cid?: number
   id?: number
   name?: string

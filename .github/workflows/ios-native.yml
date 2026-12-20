@@ -23,6 +23,9 @@ jobs:
   simulator-build:
     runs-on: macos-26
     timeout-minutes: 60
+    env:
+      APP_ENV: simulator
+      EXPO_PUBLIC_API_URL: http://localhost:8087/
     defaults:
       run:
         working-directory: gym-mobile-app
@@ -69,3 +72,22 @@ jobs:
             -configuration Release -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath "$RUNNER_TEMP/ios-derived" CODE_SIGNING_ALLOWED=NO build
+
+      - name: Install and launch on iPhone Simulator
+        run: |
+          set -euo pipefail
+          app=$(find "$RUNNER_TEMP/ios-derived/Build/Products/Release-iphonesimulator" -maxdepth 1 -name '*.app' -print -quit)
+          test -n "$app"
+          codesign --force --deep --sign - "$app"
+          device=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          phones = [d["udid"] for group in devices.values() for d in group if d["name"].startswith("iPhone") and d.get("isAvailable")]
+          if not phones: raise SystemExit("No available iPhone Simulator")
+          print(phones[0])
+          ')
+          trap 'xcrun simctl terminate "$device" com.frankwyf.gymproduct >/dev/null 2>&1 || true; xcrun simctl shutdown "$device" >/dev/null 2>&1 || true' EXIT
+          xcrun simctl boot "$device"
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl install "$device" "$app"
+          xcrun simctl launch "$device" com.frankwyf.gymproduct

@@ -91,11 +91,11 @@ export function SearchScreen({ navigation, route }: { navigation: any; route: an
           <Text style={styles.groupTitle}>{`Courses (${courses.length})`}</Text>
           {courses.map((course, index) => (
             <Pressable
-              key={`${course.id ?? course.cid ?? index}`}
+              key={`${course.couid ?? course.id ?? course.cid ?? index}`}
               style={styles.item}
-              onPress={() => navigation.navigate('CourseDetail', { courseId: Number(course.id ?? course.cid ?? 0), title: course.name ?? course.cname ?? 'Course' })}
+              onPress={() => navigation.navigate('CourseDetail', { courseId: Number(course.couid ?? course.id ?? course.cid ?? 0), title: course.name ?? course.cname ?? course.type ?? 'Course' })}
             >
-              <Text style={styles.itemTitle}>{course.name ?? course.cname ?? `Course ${index + 1}`}</Text>
+              <Text style={styles.itemTitle}>{course.name ?? course.cname ?? course.type ?? `Course ${index + 1}`}</Text>
               <Text style={styles.itemMeta}>{`${course.type ?? t('search.general')} · ¥${course.price ?? 0}`}</Text>
             </Pressable>
           ))}

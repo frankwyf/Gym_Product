@@ -56,11 +56,11 @@ export function CoursesScreen({ navigation }: { navigation: any }) {
       <SectionCard title={t('courses.courseList')} subtitle={`Showing ${filtered.length} item(s)`}>
         {filtered.map((course, index) => (
           <Pressable
-            key={`${course.id ?? course.cid ?? index}`}
+            key={`${course.couid ?? course.id ?? course.cid ?? index}`}
             style={styles.listItem}
-            onPress={() => navigation.navigate('CourseDetail', { courseId: Number(course.id ?? course.cid ?? 0), title: String(course.name ?? course.cname ?? 'Course') })}
+            onPress={() => navigation.navigate('CourseDetail', { courseId: Number(course.couid ?? course.id ?? course.cid ?? 0), title: String(course.name ?? course.cname ?? course.type ?? 'Course') })}
           >
-            <Text style={styles.name}>{course.name ?? course.cname ?? t('courses.unnamed')}</Text>
+            <Text style={styles.name}>{course.name ?? course.cname ?? course.type ?? t('courses.unnamed')}</Text>
             <Text style={styles.meta}>{`${course.type ?? 'General'} · ¥${course.price ?? 0}`}</Text>
           </Pressable>
         ))}
