@@ -1,7 +1,15 @@
 <template>
   <div class="app-container">
-    <el-alert title="Reservations are read-only until the shared booking writer is enabled."
-      type="info" :closable="false" show-icon />
+    <el-form inline :model="slot">
+      <el-form-item label="Venue ID"><el-input-number v-model="slot.venueId" :min="1" /></el-form-item>
+      <el-form-item label="Date"><el-date-picker v-model="slot.date" type="date" value-format="yyyy-MM-dd" /></el-form-item>
+      <el-form-item label="Period"><el-input-number v-model="slot.period" :min="1" :max="8" /></el-form-item>
+      <el-button @click="block">Block remaining places</el-button>
+    </el-form>
+    <div style="margin: 16px 0">
+      <el-input-number v-model="blockId" :min="1" />
+      <el-button @click="unblock">Unblock ID for venue above</el-button>
+    </div>
     <div style="margin: 16px 0">
       <el-input v-model="id" placeholder="Reservation ID" style="width: 180px" />
       <el-button @click="find">Find</el-button>
@@ -24,10 +32,28 @@
 import operations from '@/utils/operationsRequest'
 export default {
   name: 'ReservationDeal',
-  data: () => ({ id: '', page: 1, size: 10, total: 0, records: [], loading: false }),
+  data: () => ({ id: '', page: 1, size: 10, total: 0, records: [], loading: false,
+    slot: { venueId: 1, date: '', period: 1 }, blockId: 1 }),
   mounted() { this.load() },
   methods: {
     changePage(page) { this.page = page; this.load() },
+    async block() {
+      if (!this.slot.date) return this.$message.error('Select a date.')
+      try {
+        await this.$confirm('Block all remaining places in this slot?')
+        const response = await operations.post('/ops/v1/reservation/block', this.slot)
+        this.blockId = response.data.data
+        this.load()
+      } catch (_) { /* Cancel or request error. */ }
+    },
+    async unblock() {
+      try {
+        await this.$confirm('Remove this block?')
+        await operations.put('/ops/v1/reservation/unblock', null,
+          { params: { venueId: this.slot.venueId, blockId: this.blockId } })
+        this.load()
+      } catch (_) { /* Cancel or request error. */ }
+    },
     async load() {
       this.loading = true
       try {

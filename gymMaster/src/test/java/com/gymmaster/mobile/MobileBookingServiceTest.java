@@ -18,7 +18,8 @@ class MobileBookingServiceTest {
     private final VenueService venues = mock(VenueService.class);
     private final AccountService accounts = mock(AccountService.class);
     private final MobileBookingService service = new MobileBookingService(jdbc, venues, mock(FacilityService.class),
-            accounts, mock(CustomerService.class), mock(ReservationService.class), mock(BillService.class));
+            accounts, mock(CustomerService.class), mock(ReservationService.class), mock(BillService.class),
+            java.time.Clock.systemUTC());
 
     @Test void pricesAreCalculatedOnServer() {
         assertEquals(new BigDecimal("30.00"), MobileBookingService.price(100, "gold member"));
@@ -31,6 +32,16 @@ class MobileBookingServiceTest {
     @Test void rejectsExpiredSlotsBeforeQuoting() {
         assertThrows(BusinessException.class, () -> service.quote(1, 1, LocalDate.now(ZoneId.of("Asia/Shanghai")).minusDays(1), 1));
         assertThrows(BusinessException.class, () -> service.quote(1, 1, LocalDate.now(ZoneId.of("Asia/Shanghai")), 0));
+        verifyNoInteractions(venues);
+    }
+
+    @Test void shanghaiSlotBoundaryUsesOneClock() {
+        var clock = java.time.Clock.fixed(java.time.Instant.parse("2026-12-23T01:00:00Z"), ZoneId.of("UTC"));
+        var timed = new MobileBookingService(jdbc, venues, mock(FacilityService.class), accounts,
+                mock(CustomerService.class), mock(ReservationService.class), mock(BillService.class), clock);
+        assertEquals("SLOT_EXPIRED", assertThrows(BusinessException.class,
+                () -> timed.quote(1, 1, LocalDate.of(2026, 12, 23), 1)).getErrorCode());
+        assertThrows(BusinessException.class, () -> timed.quote(1, 1, LocalDate.of(2026, 12, 30), 1));
         verifyNoInteractions(venues);
     }
 

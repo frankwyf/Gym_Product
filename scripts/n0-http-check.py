@@ -6,6 +6,9 @@ import signal
 import subprocess
 import sys
 import time
+import uuid
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -42,6 +45,16 @@ reader = login(ADMIN, "/login", "fixture-reader")
 editor = login(ADMIN, "/login", "fixture-editor")
 none = login(ADMIN, "/login", "fixture-none")
 member = login(MEMBER, "/loginCus/login", "fixture-member")
+if len(sys.argv) == 3 and sys.argv[1] == "--stop-owned-admin":
+    os.kill(int(sys.argv[2]), signal.SIGTERM)
+    time.sleep(2)
+    call(MEMBER, "/ops/v1/venue/edit", "PUT", {"vid": 1, "price": 42}, editor, 503)
+    mysql = Path(__file__).resolve().parents[1] / ".dev/toolchain/mysql/bin/mysql"
+    price = subprocess.check_output([str(mysql), "--no-defaults", "-h127.0.0.1", "-P13306",
+                                     "-uroot", "-N", "gymmaster_ci", "-e", "SELECT price FROM venue WHERE vid=1"], text=True)
+    assert price.strip() == "40"
+    print("Admin service outage rejected writes.")
+    sys.exit(0)
 call(MEMBER, "/ops/v1/venue/getAvailableVenues", status=401)
 call(MEMBER, "/ops/v1/venue/getAvailableVenues", token=member, status=401)
 for path in ("/ops/v1/venue/getAvailableVenues", "/ops/v1/until/allCourses", "/ops/v1/reservation/page"):
@@ -84,14 +97,24 @@ assert isinstance(created, int)
 call(MEMBER, "/ops/v1/until/updateCourse", "PUT",
      {"couid": created, "price": 21, "type": "Fixture", "capability": 1, "description": "Updated"}, editor)
 call(MEMBER, "/ops/v1/until/Course/Delete/" + str(created), "DELETE", token=editor)
+slot = {"venueId": 1, "date": (datetime.now(ZoneInfo("Asia/Shanghai")) + timedelta(days=1)).date().isoformat(),
+        "period": 1}
+call(MEMBER, "/ops/v1/reservation/block", "POST", slot, reader, 403)
+block_id = call(MEMBER, "/ops/v1/reservation/block", "POST", slot, editor)["data"]
+assert call(MEMBER, "/ops/v1/reservation/block", "POST", slot, editor)["data"] == block_id
+call(MEMBER, f"/ops/v1/reservation/unblock?venueId=1&blockId={block_id}", "PUT", token=editor)
+quote = call(MEMBER, "/mobile/v1/bookings/quote", "POST", slot, member)["data"]
+booking = {**slot, "requestId": quote["requestId"], "accountId": 201, "expectedAmount": quote["amount"]}
+call(MEMBER, "/mobile/v1/bookings", "POST", {**booking, "accountId": 999}, member, 422)
+call(MEMBER, "/mobile/v1/bookings", "POST", {**booking, "expectedAmount": 1}, member, 422)
+receipt = call(MEMBER, "/mobile/v1/bookings", "POST", booking, member)["data"]
+assert call(MEMBER, "/mobile/v1/bookings", "POST", booking, member)["data"] == receipt
+assert sql("gymmaster_ci", "SELECT COUNT(*) FROM bill") == "1"
+assert sql("gymmaster_ci", "SELECT balance FROM account WHERE aid=201") == "60.00"
+call(MEMBER, f"/ops/v1/reservation/unblock?venueId=1&blockId={block_id}", "PUT", token=editor)
 for path in ("/coach/page", "/employee/page", "/manager/page", "/reservation/page", "/until/allPosts"):
     call(MEMBER, path, token=member, status=403)
 call(MEMBER, "/reservation/update", "PUT", {}, admin, 401)
 call(MEMBER, "/reservation/update", "PUT", {}, member, 403)
 assert call(MEMBER, "/until/coaches")["data"][0].keys() >= {"cid", "cname"}
-if len(sys.argv) == 3 and sys.argv[1] == "--stop-owned-admin":
-    os.kill(int(sys.argv[2]), signal.SIGTERM)
-    time.sleep(2)
-    call(MEMBER, "/ops/v1/venue/edit", "PUT", edit, editor, 503)
-    assert sql("gymmaster_ci", "SELECT price FROM venue WHERE vid=1") == "40"
 print("N0 HTTP identity, permission and legacy-route checks passed.")

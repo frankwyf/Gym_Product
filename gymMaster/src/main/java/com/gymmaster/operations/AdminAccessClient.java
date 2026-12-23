@@ -70,7 +70,7 @@ public class AdminAccessClient {
                 }
                 Set<String> allowed = access.permissions().stream().filter(p -> p != null && Set.of(
                         "*:*:*", "gym:venue:read:all", "gym:venue:edit:all", "gym:course:read:all",
-                        "gym:course:edit:all", "gym:reservation:read:all").contains(p)).collect(Collectors.toSet());
+                        "gym:course:edit:all", "gym:reservation:read:all", "gym:reservation:edit:all").contains(p)).collect(Collectors.toSet());
                 return new Access(access.userId(), allowed);
             }
         } catch (InterruptedException e) {

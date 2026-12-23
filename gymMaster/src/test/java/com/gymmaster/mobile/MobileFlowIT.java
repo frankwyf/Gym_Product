@@ -178,6 +178,72 @@ class MobileFlowIT {
         } finally { pool.shutdownNow(); }
     }
 
+    private int requestStatus(String path, String token, Object body) throws Exception {
+        var request = post(path).contentType("application/json").content(json.writeValueAsString(body));
+        if (token != null) request.header("token", token);
+        return mvc.perform(request).andReturn().getResponse().getStatus();
+    }
+
+    @Test void blockAndBookingCompeteForTheSamePlace() throws Exception {
+        usingOperationsPermissions("Bearer operator", java.util.Set.of("gym:reservation:edit:all"));
+        String member = login("member101", "test-password-123");
+        String date = LocalDate.now(ZoneId.of("Asia/Shanghai")).plusDays(1).toString();
+        var booking = Map.of("requestId", UUID.randomUUID(), "venueId", 1, "date", date,
+                "period", 1, "accountId", 201, "expectedAmount", 40);
+        var block = Map.of("venueId", 1, "date", date, "period", 1);
+        var start = new CountDownLatch(1);
+        var pool = Executors.newFixedThreadPool(2);
+        try {
+            var memberResult = pool.submit(() -> { start.await(); return requestStatus("/mobile/v1/bookings", member, booking); });
+            var operatorResult = pool.submit(() -> {
+                start.await();
+                return mvc.perform(post("/ops/v1/reservation/block").header("Authorization", "Bearer operator")
+                        .contentType("application/json").content(json.writeValueAsString(block)))
+                        .andReturn().getResponse().getStatus();
+            });
+            start.countDown();
+            int memberStatus = memberResult.get(20, TimeUnit.SECONDS);
+            int operatorStatus = operatorResult.get(20, TimeUnit.SECONDS);
+            assertTrue((memberStatus == 200 && operatorStatus == 422)
+                    || (memberStatus == 422 && operatorStatus == 200));
+            assertEquals(1, db.queryForObject("SELECT SUM(amount) FROM reservation WHERE status='valid'", Integer.class));
+            assertEquals(memberStatus == 200 ? 1 : 0, db.queryForObject("SELECT COUNT(*) FROM bill", Integer.class));
+        } finally { pool.shutdownNow(); }
+    }
+
+    @Test void bookingHttpRetryAndPriceChangePreserveLedger() throws Exception {
+        String member = login("member101", "test-password-123");
+        String date = LocalDate.now(ZoneId.of("Asia/Shanghai")).plusDays(1).toString();
+        var id = UUID.randomUUID();
+        var booking = Map.of("requestId", id, "venueId", 1, "date", date, "period", 1,
+                "accountId", 201, "expectedAmount", 40);
+        db.update("UPDATE venue SET price=41 WHERE vid=1");
+        mvc.perform(post("/mobile/v1/bookings").header("token", member).contentType("application/json")
+                .content(json.writeValueAsString(booking))).andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.map.errorCode").value("PRICE_CHANGED"));
+        assertEquals(0, db.queryForObject("SELECT COUNT(*) FROM mobile_booking_request", Integer.class));
+        db.update("UPDATE venue SET price=40 WHERE vid=1");
+        String first = postJson("/mobile/v1/bookings", booking, member);
+        String retry = postJson("/mobile/v1/bookings", booking, member);
+        assertEquals(json.readTree(first).path("data"), json.readTree(retry).path("data"));
+        assertEquals(1, db.queryForObject("SELECT COUNT(*) FROM bill", Integer.class));
+        assertEquals(new BigDecimal("60.00"), db.queryForObject("SELECT balance FROM account WHERE aid=201", BigDecimal.class));
+    }
+
+    @Test void billFailureRollsBackBookingAndBalance() throws Exception {
+        String member = login("member101", "test-password-123");
+        var booking = Map.of("requestId", UUID.randomUUID(), "venueId", 1,
+                "date", LocalDate.now(ZoneId.of("Asia/Shanghai")).plusDays(1).toString(),
+                "period", 1, "accountId", 201, "expectedAmount", 40);
+        db.execute("CREATE TRIGGER test_bill_failure BEFORE INSERT ON bill FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='synthetic failure'");
+        try {
+            assertEquals(500, requestStatus("/mobile/v1/bookings", member, booking));
+            for (String table : new String[]{"reservation", "bill", "mobile_booking_request"})
+                assertEquals(0, db.queryForObject("SELECT COUNT(*) FROM " + table, Integer.class));
+            assertEquals(new BigDecimal("100.00"), db.queryForObject("SELECT balance FROM account WHERE aid=201", BigDecimal.class));
+        } finally { db.execute("DROP TRIGGER IF EXISTS test_bill_failure"); }
+    }
+
     private boolean attempt(CountDownLatch start, int uid, int account, LocalDate date) throws Exception {
         start.await();
         try { bookings.book(uid, UUID.randomUUID(), 1, date, 1, account, new BigDecimal("40")); return true; }

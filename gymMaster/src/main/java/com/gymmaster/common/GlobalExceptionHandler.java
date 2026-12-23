@@ -50,7 +50,9 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(BusinessException.class)
     public BackMsg<Void> handleBusiness(BusinessException ex) {
         log.warn("Business exception: {}", ex.getMessage());
-        return BackMsg.error(HttpStatus.UNPROCESSABLE_ENTITY.value(), ex.getMessage());
+        BackMsg<Void> response = BackMsg.error(HttpStatus.UNPROCESSABLE_ENTITY.value(), ex.getMessage());
+        if (ex.getErrorCode() != null) response.add("errorCode", ex.getErrorCode());
+        return response;
     }
 
     /** JWT token has expired — return 401 instead of 500. */

@@ -58,7 +58,9 @@ export function OrdersScreen() {
       setRevision((n) => n + 1)
       Alert.alert(t('booking.success'))
     } catch (error) {
-      if (error instanceof ApiError && (error.status === 422 || error.status === 400)) {
+      if (error instanceof ApiError && (error.status === 400 ||
+          (error.code && ['PRICE_CHANGED', 'SLOT_EXPIRED', 'SLOT_FULL', 'INSUFFICIENT_BALANCE',
+            'VENUE_UNAVAILABLE', 'ACCOUNT_UNAVAILABLE'].includes(error.code)))) {
         await setPendingBooking(owner, null)
         setPending(null)
       }

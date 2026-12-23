@@ -41,7 +41,8 @@ INSERT INTO sys_menu(menu_id,parent_id,menu_name,order_num,path,component,is_fra
  (11,0,'Course read',2,'','','1','0','F','0','0','gym:course:read:all',''),
  (12,0,'Reservation read',3,'','','1','0','F','0','0','gym:reservation:read:all',''),
  (13,0,'Venue edit',4,'','','1','0','F','0','0','gym:venue:edit:all',''),
- (14,0,'Course edit',5,'','','1','0','F','0','0','gym:course:edit:all','');
-INSERT INTO sys_role_menu VALUES (2,10),(2,11),(2,12),(3,10),(3,11),(3,12),(3,13),(3,14);
+ (14,0,'Course edit',5,'','','1','0','F','0','0','gym:course:edit:all',''),
+ (15,0,'Reservation edit',6,'','','1','0','F','0','0','gym:reservation:edit:all','');
+INSERT INTO sys_role_menu VALUES (2,10),(2,11),(2,12),(3,10),(3,11),(3,12),(3,13),(3,14),(3,15);
 INSERT INTO sys_config(config_name,config_key,config_value,config_type) VALUES
  ('Fixture captcha','sys.account.captchaOnOff','false','N');

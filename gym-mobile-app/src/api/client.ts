@@ -1,7 +1,7 @@
 import { API_BASE_URL } from '../constants/config'
 
 export class ApiError extends Error {
-  constructor(public status: number, message: string) {
+  constructor(public status: number, message: string, public code?: string) {
     super(message)
     this.name = 'ApiError'
   }
@@ -23,11 +23,13 @@ async function request(path: string, options: RequestInit, token?: string | null
     if (response.status === 401 && token) onUnauthorized?.(token)
     if (!response.ok) {
       let message = `Request failed: ${response.status}`
+      let code: string | undefined
       try {
-        const body = await response.clone().json() as { msg?: unknown }
+        const body = await response.clone().json() as { msg?: unknown; map?: { errorCode?: unknown } }
         if (typeof body.msg === 'string') message = body.msg
+        if (typeof body.map?.errorCode === 'string') code = body.map.errorCode
       } catch {}
-      throw new ApiError(response.status, message)
+      throw new ApiError(response.status, message, code)
     }
     return response
   } finally {
