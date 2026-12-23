@@ -26,8 +26,11 @@ client.interceptors.response.use(response => {
   }
   return response
 }, error => {
-  Message.error(error.response && error.response.status === 403 ? 'Permission denied.' :
-    error.response && error.response.status === 401 ? 'Admin session expired.' : 'Operations service unavailable.')
+  const status = error.response && error.response.status
+  let message = 'Operations service unavailable.'
+  if (status === 403) message = 'Permission denied.'
+  if (status === 401) message = 'Admin session expired.'
+  Message.error(message)
   return Promise.reject(error)
 })
 export default client
