@@ -62,3 +62,4 @@ if [[ "${N0_SKIP_BROWSER:-0}" != 1 ]]; then
   [[ "$ready" == 1 ]] || { echo "Web failed readiness; inspect SSD logs" >&2; exit 1; }
   bash "$root/scripts/dev-exec.sh" node "$root/scripts/n0-browser-check.cjs"
 fi
+python3 "$root/scripts/n0-http-check.py" --stop-owned-admin "${pids[0]}"

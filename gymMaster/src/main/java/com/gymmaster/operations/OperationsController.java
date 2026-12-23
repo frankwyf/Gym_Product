@@ -58,7 +58,7 @@ public class OperationsController {
     @PreAuthorize("hasAnyAuthority('gym:venue:read:all','*:*:*')")
     public Object venueDate(@RequestParam String date) { return venues.getDate(date); }
 
-    public record VenueEdit(@NotNull Integer vid, @Min(0) int price, @Size(max=255) String description) {}
+    public record VenueEdit(@NotNull Integer vid, @NotNull @Min(0) Integer price, @Size(max=255) String description) {}
 
     @PutMapping("/venue/edit")
     @PreAuthorize("hasAnyAuthority('gym:venue:edit:all','*:*:*')")
@@ -95,7 +95,7 @@ public class OperationsController {
     @PreAuthorize("hasAnyAuthority('gym:course:read:all','*:*:*')")
     public Object coursePrice(@RequestParam int max, @RequestParam int min) { return catalog.searchCourseByPrice(max, min); }
 
-    public record CourseEdit(@NotNull Integer couid, @Min(0) int price,
+    public record CourseEdit(@NotNull Integer couid, @NotNull @Min(0) Integer price,
             @Size(max=50) String type, @Min(1) int capability, @Size(max=500) String description) {}
 
     @PutMapping("/until/updateCourse")
@@ -111,7 +111,17 @@ public class OperationsController {
 
     @PostMapping("/until/addCourse")
     @PreAuthorize("hasAnyAuthority('gym:course:edit:all','*:*:*')")
-    public Object addCourse(@Valid @RequestBody Course input) {
+    public Object addCourse(@Valid @RequestBody CourseCreate body) {
+        Course input = new Course();
+        input.setCoaid(body.coaid());
+        input.setPrice(body.price());
+        input.setType(body.type());
+        input.setCover(body.cover());
+        input.setDescription(body.description());
+        input.setCourseFacility(body.courseFacility());
+        input.setCourseVenue(body.courseVenue());
+        input.setCapability(body.capability());
+        input.setTime(body.time());
         if (coaches.getById(input.getCoaid()) == null || facilities.getById(input.getCourseFacility()) == null
                 || venueService.getOne(new LambdaQueryWrapper<Venue>().eq(Venue::getVid, input.getCourseVenue())
                     .eq(Venue::getFid, input.getCourseFacility())) == null) {
@@ -121,6 +131,11 @@ public class OperationsController {
         if (!courses.save(input)) throw new BusinessException("Course could not be created.");
         return BackMsg.success(input.getCouid());
     }
+
+    public record CourseCreate(@Min(1) int coaid, @NotNull @Min(0) Integer price,
+            @javax.validation.constraints.NotBlank @Size(max=50) String type, String cover,
+            @Size(max=500) String description, @Min(1) int courseFacility,
+            @Min(1) int courseVenue, @Min(1) int capability, java.sql.Timestamp time) {}
 
     @DeleteMapping("/until/Course/Delete/{id}")
     @PreAuthorize("hasAnyAuthority('gym:course:edit:all','*:*:*')")

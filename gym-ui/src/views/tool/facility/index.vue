@@ -207,6 +207,11 @@ export default {
     submitForm() {
       this.$refs.form.validate(valid => {
         if (!valid) return
+        if (this.form.price == null || String(this.form.price).trim() === '' ||
+            !Number.isSafeInteger(Number(this.form.price)) || Number(this.form.price) < 0) {
+          this.$message.error('Enter a non-negative whole price.')
+          return
+        }
         const payload = { vid: this.form.vid, price: Number(this.form.price), description: this.form.description }
         axios.put(`${GYM_API}/venue/edit`, payload).then(() => {
           this.dialogVisible = false

@@ -414,6 +414,11 @@ export default {
     submitEditForm() {
       this.$refs.form.validate(valid => {
         if (!valid) return
+        if (this.form.price == null || String(this.form.price).trim() === '' ||
+            !Number.isSafeInteger(Number(this.form.price)) || Number(this.form.price) < 0) {
+          this.$message.error('Enter a non-negative whole price.')
+          return
+        }
         const payload = { couid: this.form.couid, price: Number(this.form.price),
           type: this.form.type, capability: Number(this.form.capability), description: this.form.description }
         axios.put(`${GYM_API}/until/updateCourse`, payload).then(() => {
@@ -434,6 +439,11 @@ export default {
     submitForm() {
       this.$refs.addForm.validate(valid => {
         if (!valid) return
+        if (this.addForm.price == null || String(this.addForm.price).trim() === '' ||
+            !Number.isSafeInteger(Number(this.addForm.price)) || Number(this.addForm.price) < 0) {
+          this.$message.error('Enter a non-negative whole price.')
+          return
+        }
         const payload = { ...this.addForm, coaid: Number(this.addForm.coaid),
           price: Number(this.addForm.price), capability: Number(this.addForm.capability),
           courseFacility: Number(this.addForm.courseFacility), courseVenue: Number(this.addForm.courseVenue) }

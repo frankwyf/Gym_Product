@@ -2,8 +2,13 @@
 """Exercise only the loopback N0 services with synthetic credentials."""
 import json
 import os
+import signal
+import subprocess
+import sys
+import time
 import urllib.error
 import urllib.request
+from pathlib import Path
 
 ADMIN = "http://127.0.0.1:18080"
 MEMBER = "http://127.0.0.1:18087"
@@ -46,6 +51,31 @@ edit = {"vid": 1, "price": 41, "description": "Synthetic edit"}
 call(MEMBER, "/ops/v1/venue/edit", "PUT", edit, reader, 403)
 assert call(MEMBER, "/ops/v1/venue/edit", "PUT", edit, editor)["code"] == 1
 assert call(MEMBER, "/ops/v1/venue/edit", "PUT", {**edit, "price": 40}, admin)["code"] == 1
+for price in (None, -1, "missing"):
+    invalid = {"vid": 1, "description": "Must not be saved"}
+    if price != "missing":
+        invalid["price"] = price
+    call(MEMBER, "/ops/v1/venue/edit", "PUT", invalid, editor, 400)
+    call(MEMBER, "/ops/v1/until/updateCourse", "PUT",
+         {"couid": 1, "type": "Fixture", "capability": 1,
+          **({} if price == "missing" else {"price": price})}, editor, 400)
+    call(MEMBER, "/ops/v1/until/addCourse", "POST",
+         {"coaid": 1, "type": "Fixture", "courseFacility": 1, "courseVenue": 1,
+          "capability": 1, **({} if price == "missing" else {"price": price})}, editor, 400)
+
+def sql(database, statement):
+    mysql = Path(__file__).resolve().parents[1] / ".dev/toolchain/mysql/bin/mysql"
+    return subprocess.check_output([str(mysql), "--no-defaults", "-h127.0.0.1", "-P13306",
+                                    "-uroot", "-N", database, "-e", statement], text=True).strip()
+
+assert sql("gymmaster_ci", "SELECT price FROM venue WHERE vid=1") == "40"
+assert sql("gymmaster_ci", "SELECT price FROM course WHERE couid=1")
+try:
+    sql("gymadmin_ci", "DELETE FROM sys_role_menu WHERE role_id=3 AND menu_id=13")
+    call(MEMBER, "/ops/v1/venue/edit", "PUT", edit, editor, 403)
+    assert sql("gymmaster_ci", "SELECT price FROM venue WHERE vid=1") == "40"
+finally:
+    sql("gymadmin_ci", "INSERT IGNORE INTO sys_role_menu VALUES (3,13)")
 course = {"coaid": 1, "price": 20, "type": "Fixture", "description": "Synthetic course",
           "courseFacility": 1, "courseVenue": 1, "capability": 1}
 call(MEMBER, "/ops/v1/until/addCourse", "POST", course, reader, 403)
@@ -59,4 +89,9 @@ for path in ("/coach/page", "/employee/page", "/manager/page", "/reservation/pag
 call(MEMBER, "/reservation/update", "PUT", {}, admin, 401)
 call(MEMBER, "/reservation/update", "PUT", {}, member, 403)
 assert call(MEMBER, "/until/coaches")["data"][0].keys() >= {"cid", "cname"}
+if len(sys.argv) == 3 and sys.argv[1] == "--stop-owned-admin":
+    os.kill(int(sys.argv[2]), signal.SIGTERM)
+    time.sleep(2)
+    call(MEMBER, "/ops/v1/venue/edit", "PUT", edit, editor, 503)
+    assert sql("gymmaster_ci", "SELECT price FROM venue WHERE vid=1") == "40"
 print("N0 HTTP identity, permission and legacy-route checks passed.")

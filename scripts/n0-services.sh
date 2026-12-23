@@ -66,22 +66,24 @@ CONF
   echo "N0 services started on loopback 13306 and 16379."
   ;;
  stop)
+  failed=0
   if [[ -f "$state/redis.pid" && -f "$state/env" ]]; then
     source "$state/env"
     expected="$(cat "$state/redis.pid")"
-    actual="$(REDISCLI_AUTH="$GYM_REDIS_PASSWORD" "$redis/redis-cli" -h 127.0.0.1 -p 16379 INFO server 2>/dev/null | tr -d '\r' | sed -n 's/^process_id://p')"
+    actual="$(REDISCLI_AUTH="$GYM_REDIS_PASSWORD" "$redis/redis-cli" -h 127.0.0.1 -p 16379 INFO server 2>/dev/null | tr -d '\r' | sed -n 's/^process_id://p')" || actual=""
     if [[ "$actual" == "$expected" && -n "$actual" ]]; then
       REDISCLI_AUTH="$GYM_REDIS_PASSWORD" "$redis/redis-cli" -h 127.0.0.1 -p 16379 shutdown nosave
-    else echo "Redis PID mismatch, left untouched" >&2; exit 1; fi
+    else echo "Redis PID mismatch, left untouched" >&2; failed=1; fi
   fi
   if [[ -f "$state/mysql.pid" && -f "$state/env" ]]; then
     source "$state/env"
     expected="$(cat "$state/mysql.pid")"
     actual="$(ps -p "$expected" -o command= || true)"
     if [[ "$actual" == *"--datadir=$state/mysql"* ]]; then
-      "$mysql/mysqladmin" --no-defaults --protocol=socket --socket="$state/mysql.sock" -uroot shutdown
-    else echo "MySQL PID mismatch, left untouched" >&2; exit 1; fi
+      "$mysql/mysqladmin" --no-defaults --protocol=socket --socket="$state/mysql.sock" -uroot shutdown || failed=1
+    else echo "MySQL PID mismatch, left untouched" >&2; failed=1; fi
   fi
+  [[ "$failed" == 0 ]] || exit 1
   echo "N0 owned services stopped."
   ;;
  status)
