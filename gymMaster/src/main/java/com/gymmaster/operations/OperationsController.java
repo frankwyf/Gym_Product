@@ -9,6 +9,7 @@ import com.gymmaster.controller.ReservationController;
 import com.gymmaster.entity.Course;
 import com.gymmaster.entity.Venue;
 import com.gymmaster.exception.BusinessException;
+import com.gymmaster.mobile.MobileBookingService;
 import com.gymmaster.service.CoachService;
 import com.gymmaster.service.CourseService;
 import com.gymmaster.service.FacilityService;
@@ -37,6 +38,7 @@ public class OperationsController {
     private final CourseService courses;
     private final CoachService coaches;
     private final FacilityService facilities;
+    private final MobileBookingService bookings;
 
     @GetMapping("/venue/getAvailableVenues")
     @PreAuthorize("hasAnyAuthority('gym:venue:read:all','*:*:*')")
@@ -159,4 +161,20 @@ public class OperationsController {
     @GetMapping("/reservation/findVid")
     @PreAuthorize("hasAnyAuthority('gym:reservation:read:all','*:*:*')")
     public Object venueReservations(@RequestParam int id) { return reservations.findByVenueId(id); }
+
+    public record BlockRequest(@NotNull @Min(1) Integer venueId, @NotNull java.time.LocalDate date,
+            @NotNull @Min(1) @javax.validation.constraints.Max(8) Integer period) {}
+
+    @PostMapping("/reservation/block")
+    @PreAuthorize("hasAnyAuthority('gym:reservation:edit:all','*:*:*')")
+    public Object block(@Valid @RequestBody BlockRequest body) {
+        return BackMsg.success(bookings.block(body.venueId(), body.date(), body.period()));
+    }
+
+    @PutMapping("/reservation/unblock")
+    @PreAuthorize("hasAnyAuthority('gym:reservation:edit:all','*:*:*')")
+    public Object unblock(@RequestParam int venueId, @RequestParam int blockId) {
+        bookings.unblock(venueId, blockId);
+        return BackMsg.success("Slot unblocked.");
+    }
 }

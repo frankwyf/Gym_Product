@@ -11,12 +11,22 @@ package com.gymmaster.exception;
 public class BusinessException extends RuntimeException {
 
     private static final long serialVersionUID = 1L;
+    private final String errorCode;
 
     public BusinessException(String message) {
         super(message);
+        this.errorCode = null;
     }
 
     public BusinessException(String message, Throwable cause) {
         super(message, cause);
+        this.errorCode = null;
     }
+
+    public BusinessException(String errorCode, String message) {
+        super(message);
+        this.errorCode = errorCode;
+    }
+
+    public String getErrorCode() { return errorCode; }
 }
