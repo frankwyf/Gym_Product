@@ -1,19 +1,17 @@
 ﻿<template>
   <div>
     <el-table :data="coaches" style="width: 100%">
-      <el-table-column prop="coaid" :label="$tr('config.coachId')"></el-table-column>
-      <el-table-column prop="username" :label="$tr('config.username')"></el-table-column>
-      <el-table-column prop="firstName" :label="$tr('config.firstName')"></el-table-column>
-      <el-table-column prop="lastName" :label="$tr('config.lastName')"></el-table-column>
-      <el-table-column prop="certifications" :label="$tr('config.certifications')"></el-table-column>
-      <el-table-column prop="salary" :label="$tr('config.salary')"></el-table-column>
+      <el-table-column prop="cid" label="Coach ID" />
+      <el-table-column prop="cname" label="Name" />
+      <el-table-column prop="intro" label="Introduction" />
+      <el-table-column prop="certifications" label="Certifications" />
     </el-table>
   </div>
 </template>
 
 <script>
-import axios from 'axios'
-const GYM_API = process.env.VUE_APP_GYMMASTER_API || ''
+import axios from '@/utils/operationsRequest'
+const GYM_API = '/ops/v1'
 
 export default {
   data() {
@@ -24,7 +22,7 @@ export default {
   mounted() {
     axios.get(`${GYM_API}/until/coaches`).then((response) => {
       this.coaches = response.data.data;
-    });
+    }).catch(() => { this.coaches = [] });
   },
 };
 </script>

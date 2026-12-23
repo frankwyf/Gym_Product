@@ -4,6 +4,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import javax.servlet.http.HttpServletRequest;
+import javax.annotation.PostConstruct;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -35,6 +36,13 @@ public class TokenService
     // 令牌秘钥
     @Value("${token.secret}")
     private String secret;
+
+    @PostConstruct
+    public void validateSigningConfiguration() {
+        if (secret == null || secret.isBlank()) {
+            throw new IllegalStateException("GYM_ADMIN_TOKEN_SECRET must be configured");
+        }
+    }
 
     // 令牌有效期（默认30分钟）
     @Value("${token.expireTime}")

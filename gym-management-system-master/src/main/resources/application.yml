@@ -70,7 +70,7 @@ spring:
     # 数据库索引
     database: 0
     # 密码
-    password: 
+    password: ${GYM_REDIS_PASSWORD:}
     # 连接超时时间
     timeout: 10s
     lettuce:
@@ -89,7 +89,7 @@ token:
     # 令牌自定义标识
     header: Authorization
     # 令牌密钥
-    secret: ${GYM_JWT_SECRET:change-me-in-local-env}
+    secret: ${GYM_ADMIN_TOKEN_SECRET:}
     # 令牌有效期（默认30分钟）
     expireTime: 30
   

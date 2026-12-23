@@ -38,6 +38,47 @@ class MobileFlowIT {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @MockBean JavaMailSender mail;
+    @MockBean com.gymmaster.operations.AdminAccessClient adminAccess;
+
+    @Test void operationsPermissionMatrix() throws Exception {
+        when(adminAccess.verify(isNull())).thenThrow(new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.UNAUTHORIZED));
+        usingOperationsPermissions("Bearer reader", java.util.Set.of("gym:venue:read:all", "gym:course:read:all",
+                "gym:reservation:read:all"));
+        usingOperationsPermissions("Bearer editor", java.util.Set.of("*:*:*"));
+        usingOperationsPermissions("Bearer scoped", java.util.Set.of("gym:venue:edit"));
+        String member = login("member101", "test-password-123");
+        mvc.perform(get("/ops/v1/venue/getAvailableVenues")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/ops/v1/venue/getAvailableVenues").header("token", member))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(get("/ops/v1/venue/getAvailableVenues").header("Authorization", "Bearer reader"))
+                .andExpect(status().isOk());
+        mvc.perform(get("/ops/v1/until/allCourses").header("Authorization", "Bearer reader"))
+                .andExpect(status().isOk());
+        mvc.perform(get("/ops/v1/reservation/page").header("Authorization", "Bearer reader"))
+                .andExpect(status().isOk());
+        String edit = "{\"vid\":1,\"price\":45,\"description\":\"Updated\"}";
+        for (String token : new String[]{"Bearer reader", "Bearer scoped"}) {
+            mvc.perform(put("/ops/v1/venue/edit").header("Authorization", token)
+                    .contentType("application/json").content(edit)).andExpect(status().isForbidden());
+        }
+        mvc.perform(put("/ops/v1/venue/edit").header("Authorization", "Bearer editor")
+                .contentType("application/json").content(edit)).andExpect(status().isOk());
+        assertEquals(45, db.queryForObject("SELECT price FROM venue WHERE vid=1", Integer.class));
+        for (String path : new String[]{"/coach/page", "/employee/page", "/manager/page", "/reservation/page",
+                "/until/allPosts"}) {
+            mvc.perform(get(path).header("token", member)).andExpect(status().isForbidden());
+        }
+        mvc.perform(put("/venue/edit").header("token", member).contentType("application/json")
+                .content(edit)).andExpect(status().isForbidden());
+        mvc.perform(put("/reservation/update").header("token", member)
+                .contentType("application/json").content("{}")).andExpect(status().isForbidden());
+    }
+
+    private void usingOperationsPermissions(String bearer, java.util.Set<String> permissions) {
+        when(adminAccess.verify(bearer)).thenReturn(new com.gymmaster.operations.AdminAccessClient.Access(2, permissions));
+    }
+
 
     @BeforeEach void seed() {
         assertEquals("gymmaster_ci", db.queryForObject("SELECT DATABASE()", String.class),

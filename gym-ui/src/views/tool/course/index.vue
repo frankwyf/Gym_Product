@@ -95,19 +95,19 @@
     <el-dialog :title="dialogTitle" :visible.sync="dialogVisible" width="500px" append-to-body>
       <el-form ref="addForm" :model="addForm" :rules="addRules" label-width="80px">
         <el-form-item label="Coach" prop="coaid">
-          <el-input v-model="addForm.coaid" placeholder="Enter coach id"></el-input>
+          <el-input v-model.number="addForm.coaid" placeholder="Enter coach id"></el-input>
         </el-form-item>
         <el-form-item label="Price" prop="price">
-          <el-input v-model="addForm.price" placeholder="Enter price"></el-input>
+          <el-input v-model.number="addForm.price" placeholder="Enter price"></el-input>
         </el-form-item>
         <el-form-item label="Type" prop="type">
           <el-input v-model="addForm.type" placeholder="Enter type"></el-input>
         </el-form-item>
         <el-form-item label="Facility" prop="courseFacility">
-          <el-input v-model="addForm.courseFacility" placeholder="Enter facility"></el-input>
+          <el-input v-model.number="addForm.courseFacility" placeholder="Enter facility"></el-input>
         </el-form-item>
         <el-form-item label="Venue" prop="courseVenue">
-          <el-input v-model="addForm.courseVenue" placeholder="Enter venue"></el-input>
+          <el-input v-model.number="addForm.courseVenue" placeholder="Enter venue"></el-input>
         </el-form-item>
         <el-form-item label="Cover" prop="cover">
           <el-input v-model="addForm.cover" placeholder="Enter cover"></el-input>
@@ -124,7 +124,7 @@
           <el-input v-model="addForm.time" placeholder="Enter time"></el-input>
         </el-form-item>
         <el-form-item label="Capa" prop="capability">
-          <el-input v-model="addForm.capability" placeholder="Enter capability"></el-input>
+          <el-input v-model.number="addForm.capability" placeholder="Enter capability"></el-input>
         </el-form-item>
         <el-form-item label="Desc" prop="description">
           <el-input type="textarea" :rows="3" :style="{ height: '100px' }" v-model="addForm.description" placeholder="Enter description"></el-input>
@@ -139,8 +139,8 @@
 </template>
 
 <script>
-import axios from 'axios'
-const GYM_API = process.env.VUE_APP_GYMMASTER_API || ''
+import axios from '@/utils/operationsRequest'
+const GYM_API = '/ops/v1'
 import * as echarts from 'echarts';
 import html2canvas from 'html2canvas'
 import { jsPDF } from 'jspdf'
@@ -208,18 +208,8 @@ export default {
         ],
       },
       form:[],
-      addForm:{
-        capability:10,
-        couid: 8,
-        coaid:5,
-        courseFacility: 6,
-        courseVenue: 1,
-        cover:"1.jpg",
-        description:"default",
-        price:30,
-        time:"2023-04-26T07:00:00.000+00:00",
-        type:"tennis",
-      },
+      addForm: { coaid: undefined, price: 0, type: '', courseFacility: undefined,
+        courseVenue: undefined, cover: '', time: '', capability: 1, description: '' },
       // addForm:{},
       dialogEditVisible:false,
       dialogVisible:false,
@@ -272,15 +262,9 @@ export default {
       }
     },
     handleDelete(row){
-      this.unwantedCourse = { ...row };
-      axios.delete(`${GYM_API}/until/Course/Delete/${this.unwantedCourse.couid}`)
-        .then(response => {
-          this.courses = this.courses.filter(course => course.couid !=this.unwantedCourse.couid);
-          location.reload();
-        })
-        .catch(error => {
-          console.error(error);
-        });
+      this.$confirm('Delete this course?', 'Confirm', { type: 'warning' }).then(() =>
+        axios.delete(`${GYM_API}/until/Course/Delete/${row.couid}`)
+      ).then(() => this.fetchData()).catch(() => {})
     },
     handleCourseVenue(event){
       this.activeCourses = [];
@@ -416,7 +400,8 @@ export default {
       }
     },
     handleAdd(){
-      // this.addForm = this.courses[0];
+      this.addForm = { coaid: undefined, price: 0, type: '', courseFacility: undefined,
+        courseVenue: undefined, cover: '', time: '', capability: 1, description: '' }
       this.dialogTitle = 'Add Course';
       this.dialogVisible = true;
     },
@@ -428,27 +413,19 @@ export default {
     },
     submitEditForm() {
       this.$refs.form.validate(valid => {
-        if (valid) {
-          // Handle form submission
-          const index = this.courses.findIndex(c => c.couid === this.form.couid);
-          // 更新该 venue 对象皁E��性值
-          this.courses[index].price = this.form.price;
-          this.courses[index].description = this.form.description;
-          this.courses[index].type = this.form.type;
-          this.courses[index].capability = this.form.capability;
-          const editCourse = this.courses[index];
-          // 使用Axios封E��地对象发送到后端服务器
-          axios.put(`${GYM_API}/until/updateCourse`, editCourse)
-            .then(response => {
-            })
-            .catch(error => {
-              console.error(error);
-            });
-          this.dialogEditVisible = false;
-        } else {
-          return false;
+        if (!valid) return
+        if (this.form.price == null || String(this.form.price).trim() === '' ||
+            !Number.isSafeInteger(Number(this.form.price)) || Number(this.form.price) < 0) {
+          this.$message.error('Enter a non-negative whole price.')
+          return
         }
-      });
+        const payload = { couid: this.form.couid, price: Number(this.form.price),
+          type: this.form.type, capability: Number(this.form.capability), description: this.form.description }
+        axios.put(`${GYM_API}/until/updateCourse`, payload).then(() => {
+          this.dialogEditVisible = false
+          this.fetchData()
+        }).catch(() => {})
+      })
     },
     // handleDateChange(date) {
     //   if (date instanceof Date) {
@@ -461,38 +438,21 @@ export default {
     // },
     submitForm() {
       this.$refs.addForm.validate(valid => {
-        if (valid) {
-          // Handle form submission
-          // 使用Axios封E��地对象发送到后端服务器
-          // axios.get(${GYM_API}/until/addCourse', this.addForm, {
-          //   headers: {
-          //     'Content-Type': 'application/json'
-          //   }
-          // } )
-          //   .then(response => {
-          //   })
-          //   .catch(error => {
-          //     console.error(error);
-          //   });
-          const addCourse = {
-            capability: this.addForm.capability,
-            coaid: this.addForm.coaid,
-            couid: this.addForm.couid,
-            courseFacility: this.addForm.courseFacility,
-            courseVenue: this.addForm.courseVenue,
-            cover: this.addForm.cover,
-            desciption: this.addForm.description,
-            price: this.addForm.price,
-            time: this.addForm.time,
-            type: this.addForm.type,
-          }
-          this.courses.push(addCourse);
-          this.dialogVisible = false;
-          this.addForm.couid = this.addForm.couid + 1;
-        } else {
-          return false;
+        if (!valid) return
+        if (this.addForm.price == null || String(this.addForm.price).trim() === '' ||
+            !Number.isSafeInteger(Number(this.addForm.price)) || Number(this.addForm.price) < 0) {
+          this.$message.error('Enter a non-negative whole price.')
+          return
         }
-      });
+        const payload = { ...this.addForm, coaid: Number(this.addForm.coaid),
+          price: Number(this.addForm.price), capability: Number(this.addForm.capability),
+          courseFacility: Number(this.addForm.courseFacility), courseVenue: Number(this.addForm.courseVenue) }
+        delete payload.couid
+        axios.post(`${GYM_API}/until/addCourse`, payload).then(() => {
+          this.dialogVisible = false
+          this.fetchData()
+        }).catch(() => {})
+      })
     },
   },
 };

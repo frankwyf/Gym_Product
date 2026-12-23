@@ -55,21 +55,21 @@
       <el-table-column prop="price" label="Price"></el-table-column>
       <el-table-column label="Early">
         <template slot-scope="scope">
-          <div v-for="(cap, index) in scope.row.capacity.slice(0, 4)" :key="index">
+          <div v-for="(cap, index) in scope.row.capacity.slice(0, 3)" :key="index">
         <span>
-          {{ ['09:00', '10:00', '11:00', '12:00'][index] }}
+          {{ ['09:00', '10:00', '11:00'][index] }}
         </span>
-            <el-checkbox v-model="scope.row.capacity[index]"></el-checkbox>
+            <el-checkbox disabled v-model="scope.row.capacity[index]"></el-checkbox>
           </div>
         </template>
       </el-table-column>
       <el-table-column label="Late">
         <template slot-scope="scope">
-          <div v-for="(cap, index) in scope.row.capacity.slice(4)" :key="index">
+          <div v-for="(cap, index) in scope.row.capacity.slice(3)" :key="index">
         <span>
           {{ ['15:00', '16:00', '17:00', '18:00', '19:00'][index] }}
         </span>
-            <el-checkbox v-model="scope.row.capacity[index + 4]"></el-checkbox>
+            <el-checkbox disabled v-model="scope.row.capacity[index + 3]"></el-checkbox>
           </div>
         </template>
       </el-table-column>
@@ -103,8 +103,8 @@
 </template>
 
 <script>
-import axios from 'axios'
-const GYM_API = process.env.VUE_APP_GYMMASTER_API || ''
+import axios from '@/utils/operationsRequest'
+const GYM_API = '/ops/v1'
 import html2canvas from 'html2canvas';
 import { jsPDF } from 'jspdf';
 export default {
@@ -177,202 +177,47 @@ export default {
       this.form = { ...row };
       this.dialogVisible = true;
     },
-    handleVid(event){
-      this.loading = true;
-      const vidValue = this.queryParams.vid;
-      axios.get(`${GYM_API}/venue/getById`, { params: { vid: vidValue } })
-        .then((response) => {
-          const activeVenues = [];
-          const today = new Date();
-          today.setDate(today.getDate() + 1);
-          const anotherday = new Date();
-          for (const date in response.data.data) {
-
-            if (Object.prototype.hasOwnProperty.call(response.data.data, date)) {
-              const item = response.data.data[date];
-              anotherday.setDate(today.getDate() + Number(date));
-              const year = anotherday.getFullYear();
-              const month = anotherday.getMonth() + 1;
-              const day = anotherday.getDate();
-              const formattedDate = `${year}-${month < 10 ? '0' : ''}${month}-${day < 10 ? '0' : ''}${day}`;
-              const activeVenue = { ...item.venue };
-              activeVenue.date = formattedDate;
-              activeVenue.capacity = item.cap.map(cap => cap !== 0);
-              activeVenues.push(activeVenue);
-            }
-          }
-
-          this.activeVenues = activeVenues;
-        })
-        .catch((error) => {
-          console.error(error);
-        });
-      this.loading=false;
-      if(event){
-        event.target.blur();
-      }
+    filterVenues(predicate, event) {
+      this.activeVenues = this.venues.filter(predicate).map(venue => ({
+        ...venue, capacity: venue.capacity.map(cap => cap > 0)
+      }))
+      if (event && event.target) event.target.blur()
     },
-    handleFid(event){
-      this.loading = true;
-      const vidValue = this.queryParams.fid;
-      axios.get(`${GYM_API}/venue/getFid`, { params: { fids: vidValue } })
-        .then((response) => {
-          const activeVenues = [];
-          const today = new Date();
-          today.setDate(today.getDate() + 1);
-          const anotherday = new Date();
-          for (const date in response.data.data) {
-            // response.data.data[date].forEach((item) => {
-            //   const activeVenue = { ...item.venue };
-            //   activeVenue.date = date;
-            //   activeVenue.capacity = item.cap.map(cap => cap !== 0);
-            //   activeVenues.push(activeVenue);
-            // });
-            if (Object.prototype.hasOwnProperty.call(response.data.data, date)) {
-              const item = response.data.data[date];
-              anotherday.setDate(today.getDate() + Number(date));
-              const year = anotherday.getFullYear();
-              const month = anotherday.getMonth() + 1;
-              const day = anotherday.getDate();
-              const formattedDate = `${year}-${month < 10 ? '0' : ''}${month}-${day < 10 ? '0' : ''}${day}`;
-              const activeVenue = { ...item.venue };
-              activeVenue.date = formattedDate;
-              activeVenue.capacity = item.cap.map(cap => cap !== 0);
-              activeVenues.push(activeVenue);
-            }
-          }
-          this.activeVenues = activeVenues;
-        })
-        .catch((error) => {
-          console.error(error);
-        });
-      this.loading=false;
-      if(event){
-        event.target.blur();
-      }
+    handleVid(event) {
+      this.filterVenues(v => String(v.vid) === String(this.queryParams.vid), event)
     },
-    handleVname(event){
-      this.loading = true;
-      const vnameValue = this.queryParams.vname;
-      axios.get(`${GYM_API}/venue/getByName`, { params: { vid: vnameValue } })
-        .then((response) => {
-          const activeVenues = [];
-          const today = new Date();
-          today.setDate(today.getDate() + 1);
-          const anotherday = new Date();
-          for (const date in response.data.data) {
-            // response.data.data[date].forEach((item) => {
-            //   const activeVenue = { ...item.venue };
-            //   activeVenue.date = date;
-            //   activeVenue.capacity = item.cap.map(cap => cap !== 0);
-            //   activeVenues.push(activeVenue);
-            // });
-            if (Object.prototype.hasOwnProperty.call(response.data.data, date)) {
-              const item = response.data.data[date];
-              anotherday.setDate(today.getDate() + Number(date));
-              const year = anotherday.getFullYear();
-              const month = anotherday.getMonth() + 1;
-              const day = anotherday.getDate();
-              const formattedDate = `${year}-${month < 10 ? '0' : ''}${month}-${day < 10 ? '0' : ''}${day}`;
-              const activeVenue = { ...item.venue };
-              activeVenue.date = formattedDate;
-              activeVenue.capacity = item.cap.map(cap => cap !== 0);
-              activeVenues.push(activeVenue);
-            }
-          }
-
-          this.activeVenues = activeVenues;
-        })
-        .catch((error) => {
-          console.error(error);
-        });
-      this.loading=false;
-      if(event){
-        event.target.blur();
-      }
+    handleFid(event) {
+      this.filterVenues(v => String(v.fid) === String(this.queryParams.fid), event)
     },
-    handleDate(){
-      const year = this.queryParams.date.getFullYear();
-      const month = this.queryParams.date.getMonth() + 1;
-      const day = this.queryParams.date.getDate();
-      const formattedDate = `${year}-${month < 10 ? '0' : ''}${month}-${day < 10 ? '0' : ''}${day}`;
-      this.loading = true;
-      axios.get(`${GYM_API}/venue/getDate`, { params: { Date: formattedDate } })
-        .then((response) => {
-          const activeVenues = [];
-          // const today = new Date();
-          // today.setDate(today.getDate() + 1);
-          // const anotherday = new Date();
-          for (const date in response.data.data) {
-            // response.data.data[date].forEach((item) => {
-            //   const activeVenue = { ...item.venue };
-            //   activeVenue.date = date;
-            //   activeVenue.capacity = item.cap.map(cap => cap !== 0);
-            //   activeVenues.push(activeVenue);
-            // });
-            if (Object.prototype.hasOwnProperty.call(response.data.data, date)) {
-              const item = response.data.data[date];
-              // anotherday.setDate(today.getDate() + Number(date));
-              // const year = anotherday.getFullYear();
-              // const month = anotherday.getMonth() + 1;
-              // const day = anotherday.getDate();
-              // const formattedDate = `${year}-${month < 10 ? '0' : ''}${month}-${day < 10 ? '0' : ''}${day}`;
-              const activeVenue = { ...item.venue };
-              activeVenue.date = formattedDate;
-              activeVenue.capacity = item.cap.map(cap => cap !== 0);
-              activeVenues.push(activeVenue);
-            }
-          }
-
-          this.activeVenues = activeVenues;
-        })
-        .catch((error) => {
-          console.error(error);
-        });
-      this.loading=false;
+    handleVname(event) {
+      const name = String(this.queryParams.vname || '').toLowerCase()
+      this.filterVenues(v => String(v.vname || '').toLowerCase().includes(name), event)
     },
-    resetQuery(){
-      this.activeVenues = this.venues.map(venue => ({
-        ...venue,
-        capacity: venue.capacity.map(cap => cap !== 0)
-      }));
-      this.queryParams.vid = undefined;
-      this.queryParams.vname = undefined;
-      this.queryParams.date = undefined;
-      this.queryParams.fid = undefined;
+    handleDate() {
+      const date = this.queryParams.date
+      if (!date) return this.resetQuery()
+      const day = [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'),
+        String(date.getDate()).padStart(2, '0')].join('-')
+      this.filterVenues(v => v.date === day)
+    },
+    resetQuery() {
+      this.queryParams = { vid: undefined, vname: undefined, fid: undefined, date: undefined }
+      this.filterVenues(() => true)
     },
     submitForm() {
       this.$refs.form.validate(valid => {
-        if (valid) {
-          // Handle form submission
-          const index = this.venues.findIndex(v => v.vid === this.form.vid);
-          // 更新该 venue 对象皁E��性值
-          this.venues[index].price = this.form.price;
-          this.venues[index].description = this.form.description;
-          this.activeVenues[index].price = this.form.price;
-          this.activeVenues[index].description = this.form.description;
-          const editVenue = {
-            vid: this.venues[index].vid,
-            fid: this.venues[index].fid,
-            vname: this.venues[index].vname,
-            price: this.form.price,
-            description: this.form.description,
-            profile: this.venues[index].profile,
-            status: this.venues[index].status,
-            capacity: this.venues[index].capacity[0]
-          };
-          // 使用Axios封E��地对象发送到后端服务器
-          axios.put(`${GYM_API}/venue/edit`, editVenue)
-            .then(response => {
-            })
-            .catch(error => {
-              console.error(error);
-            });
-          this.dialogVisible = false;
-        } else {
-          return false;
+        if (!valid) return
+        if (this.form.price == null || String(this.form.price).trim() === '' ||
+            !Number.isSafeInteger(Number(this.form.price)) || Number(this.form.price) < 0) {
+          this.$message.error('Enter a non-negative whole price.')
+          return
         }
-      });
+        const payload = { vid: this.form.vid, price: Number(this.form.price), description: this.form.description }
+        axios.put(`${GYM_API}/venue/edit`, payload).then(() => {
+          this.dialogVisible = false
+          this.fetchData()
+        }).catch(() => {})
+      })
     },
     closeDialog() {
       this.dialogVisible = false;

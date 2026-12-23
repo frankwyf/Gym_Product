@@ -19,6 +19,7 @@ public class AuthenticationEntryPointImpl implements AuthenticationEntryPoint {
     public void commence(HttpServletRequest request, HttpServletResponse response, AuthenticationException e) throws IOException, ServletException {
         BackMsg<Object> result = BackMsg.error(HttpStatus.UNAUTHORIZED.value(),"not logged in, authentication failed!");
         String json = JSON.toJSONString(result);
+        response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
         WebUtils.renderString(response, json);
     }
 }

@@ -97,6 +97,10 @@ public class SecurityConfig extends WebSecurityConfigurerAdapter
                 .sessionManagement().sessionCreationPolicy(SessionCreationPolicy.STATELESS).and()
                 // 过滤请求
                 .authorizeRequests()
+                // The duplicated legacy gym controllers must not bypass the operations service.
+                .antMatchers("/coach/**", "/employee/**", "/manager/**", "/reservation/**", "/venue/**",
+                        "/until/**", "/customer/**", "/account/**", "/bill/**", "/goal/**",
+                        "/posts/**", "/notice/**", "/file/**", "/logs/**").denyAll()
                 // 对于登录login 注册register 验证码captchaImage 允许匿名访问
                 .antMatchers("/login", "/register", "/captchaImage").anonymous()
                 .antMatchers(
