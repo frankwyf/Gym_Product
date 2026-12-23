@@ -20,6 +20,7 @@ public class AccessDeniedHandlerImpl implements AccessDeniedHandler {
         BackMsg<Object> result = BackMsg.error(HttpStatus.FORBIDDEN.value(),"Do not have permission!");
         String json = JSON.toJSONString(result);
         //处理异常
+        httpServletResponse.setStatus(HttpServletResponse.SC_FORBIDDEN);
         WebUtils.renderString(httpServletResponse, json);
     }
 }

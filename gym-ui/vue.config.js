@@ -6,6 +6,7 @@ function resolve(dir) {
 }
 
 const CompressionPlugin = require('compression-webpack-plugin')
+const webpack = require('webpack')
 
 const name = process.env.VUE_APP_TITLE || 'Gym Product Admin' // 网页标题
 
@@ -33,11 +34,11 @@ module.exports = {
   devServer: {
     host: '0.0.0.0',
     port: port,
-    open: true,
+    open: process.env.GYM_DEV_NO_BROWSER !== '1',
     proxy: {
       // detail: https://cli.vuejs.org/config/#devserver-proxy
       [process.env.VUE_APP_BASE_API]: {
-        target: `http://localhost:8080`,
+        target: process.env.GYM_ADMIN_PROXY_TARGET || `http://localhost:8080`,
         changeOrigin: true,
         pathRewrite: {
           ['^' + process.env.VUE_APP_BASE_API]: ''
@@ -62,6 +63,7 @@ module.exports = {
       fallback: { path: require.resolve('path-browserify') }
     },
     plugins: [
+      new webpack.ProvidePlugin({ process: 'process/browser' }),
       ...(shouldUseCompression
         ? [new CompressionPlugin({
           test: /\.(js|css|html)?$/i,

@@ -17,6 +17,9 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import com.gymmaster.entity.LoginUser;
+import com.gymmaster.operations.AdminAccessClient;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.web.server.ResponseStatusException;
 import com.gymmaster.utils.JwtUtil;
 import com.gymmaster.utils.RedisCache;
 
@@ -36,10 +39,27 @@ public class JwtAuthenticationTokenFilter extends OncePerRequestFilter {
     @Autowired
     RedisCache redisCache;
 
+    @Autowired
+    AdminAccessClient adminAccess;
+
     @Override
     protected void doFilterInternal(HttpServletRequest request,
                                     HttpServletResponse response,
                                     FilterChain chain) throws ServletException, IOException {
+        String path = request.getRequestURI().substring(request.getContextPath().length());
+        if (path.startsWith("/ops/v1/")) {
+            try {
+                var access = adminAccess.verify(request.getHeader("Authorization"));
+                var authorities = access.permissions().stream().map(SimpleGrantedAuthority::new).toList();
+                SecurityContextHolder.getContext().setAuthentication(
+                        new UsernamePasswordAuthenticationToken(access, null, authorities));
+            } catch (ResponseStatusException e) {
+                response.setStatus(e.getStatus().value());
+                return;
+            }
+            chain.doFilter(request, response);
+            return;
+        }
         String token = resolveToken(request);
         if (token == null || token.isEmpty()) {
             chain.doFilter(request, response);

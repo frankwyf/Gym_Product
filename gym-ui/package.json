@@ -62,6 +62,7 @@
     "less-loader": "^11.1.4",
     "nprogress": "0.2.0",
     "path-browserify": "^1.0.1",
+    "process": "0.11.10",
     "pug": "^3.0.2",
     "pug-html-loader": "^1.1.5",
     "pug-plain-loader": "^1.1.0",

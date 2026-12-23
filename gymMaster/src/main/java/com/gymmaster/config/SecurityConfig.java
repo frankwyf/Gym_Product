@@ -52,42 +52,27 @@ public class SecurityConfig extends WebSecurityConfigurerAdapter {
                 .sessionManagement().sessionCreationPolicy(SessionCreationPolicy.STATELESS)
                 .and()
                 .authorizeRequests()
-                .antMatchers("/customer/register", "/getCaptcha", "/getCaptchaReset",
-                        "/loginCus/getEmails", "/loginCus/requestPasswordReset", "/loginCus/resetPassword")
-                .denyAll()
-                .antMatchers("/bill/pay", "/account/add", "/account/edit", "/account/delete",
-                        "/customer/vipMem", "/reservation/add", "/reservation/update").denyAll()
-                .antMatchers(HttpMethod.DELETE, "/customer").denyAll()
-                .antMatchers("/until/allPosts", "/until/specificPost", "/until/postComment", "/posts/init").denyAll()
-                .antMatchers(HttpMethod.POST, "/posts/**", "/file/upload/posts").denyAll()
-                .antMatchers("/reservation/page", "/reservation/page/**", "/reservation/find*", "/bill/page/**").hasAuthority("ROLE_ADMIN")
-                .antMatchers(HttpMethod.PUT, "/reservation/ban", "/venue/edit").hasAuthority("ROLE_ADMIN")
-                .antMatchers(HttpMethod.POST, "/mobile/v1/auth/code", "/mobile/v1/auth/register", "/mobile/v1/auth/reset")
-                .permitAll()
-                .antMatchers("/loginCus/login")
-                .permitAll()
-                .antMatchers("/health/**", "/actuator/health", "/actuator/info")
-                .permitAll()
-                .antMatchers(HttpMethod.GET,
-                        "/swagger-ui.html",
-                        "/swagger-ui/**",
-                        "/v3/api-docs",
-                        "/v3/api-docs/**")
-                .permitAll()
-                .antMatchers(HttpMethod.POST, "/until/addCourse").hasAuthority("ROLE_ADMIN")
-                .antMatchers(HttpMethod.PUT, "/until/updateCourse").hasAuthority("ROLE_ADMIN")
-                .antMatchers(HttpMethod.DELETE, "/until/Course/Delete/**").hasAuthority("ROLE_ADMIN")
-                .antMatchers(HttpMethod.GET,
-                        "/until/**",
-                        "/venue/getById",
-                        "/venue/getByName",
-                        "/venue/getAvailableVenues",
-                        "/venue/getFid",
-                        "/venue/getDate")
-                .permitAll()
-                .antMatchers("/static/**", "/**/*.jpg", "/**/*.JPG", "/**/*.png", "/**/*.mp4")
-                .permitAll()
-                .anyRequest().authenticated()
+                // Explicit public catalogue routes contain display data only.
+                .antMatchers(HttpMethod.GET, "/until/homeslides", "/until/facilities", "/until/coaches",
+                        "/until/notices", "/until/getNotice", "/until/courseSlides", "/until/allCourses",
+                        "/until/specificCourse", "/until/specificFacility", "/until/venuesInfo",
+                        "/until/venuesSlides", "/until/search", "/venue/getById").permitAll()
+                .antMatchers(HttpMethod.POST, "/mobile/v1/auth/code", "/mobile/v1/auth/register",
+                        "/mobile/v1/auth/reset", "/loginCus/login").permitAll()
+                .antMatchers("/health/**", "/actuator/health", "/actuator/info").permitAll()
+                .antMatchers("/static/**").permitAll()
+                // Admin routes require a separately verified admin session and method permissions.
+                .antMatchers("/ops/v1/**").authenticated()
+                // Only owner-scoped member operations are exposed.
+                .antMatchers(HttpMethod.GET, "/loginCus/logout", "/customer/getuid", "/customer/CheckInformation",
+                        "/account/page", "/reservation/getPaid", "/reservation/getUnpaid", "/bill/showall",
+                        "/goal/list", "/goal/{gid}").authenticated()
+                .antMatchers(HttpMethod.POST, "/customer/update", "/customer/updateGoal", "/goal/add").authenticated()
+                .antMatchers(HttpMethod.PUT, "/goal/edit").authenticated()
+                .antMatchers(HttpMethod.DELETE, "/goal/delete/**").authenticated()
+                .antMatchers("/mobile/v1/**").authenticated()
+                // Legacy staff, write and unreviewed routes are closed by default.
+                .anyRequest().denyAll()
                 .and()
                 .addFilterBefore(jwtAuthenticationTokenFilter, UsernamePasswordAuthenticationFilter.class)
                 .exceptionHandling()
